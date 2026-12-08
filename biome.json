@@ -6,7 +6,17 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/out", "!**/release", "!**/.turbo", "!**/convex/_generated"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/out",
+      "!**/release",
+      "!**/.turbo",
+      "!**/convex/_generated",
+      "!.agents/skills",
+      "!.claude/skills",
+      "!skills-lock.json"
+    ]
   },
   "formatter": {
     "enabled": true,

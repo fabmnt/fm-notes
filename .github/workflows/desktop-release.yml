@@ -3,7 +3,7 @@ name: Desktop release
 # Every push to main (a merged PR) publishes a patch release: v0.2.0 -> v0.2.1.
 # For a minor or major release, push the tag yourself instead
 # (e.g. `git tag v0.3.0 && git push origin v0.3.0`).
-# Both build the installers for Linux, Windows and macOS and attach them to a GitHub release.
+# Both build the installers for Linux and Windows and attach them to a GitHub release.
 on:
   push:
     branches: [main]
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     env:
       VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
     defaults:
@@ -98,7 +98,6 @@ jobs:
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
             apps/desktop/release/*.exe
-            apps/desktop/release/*.dmg
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest*.yml
 

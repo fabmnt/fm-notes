@@ -3,9 +3,7 @@ export type UpdateApplyMode =
   /** Web: recargar la página carga el despliegue nuevo. */
   | "reload"
   /** Escritorio: la versión ya está descargada y se instala al reiniciar. */
-  | "restart"
-  /** Escritorio sin actualización automática (macOS sin firmar): se abre la página de descarga. */
-  | "download";
+  | "restart";
 
 /** Estado de la actualización de la app, igual en web y escritorio. */
 export type UpdateStatus =

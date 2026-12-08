@@ -19,8 +19,5 @@ linux:
   target: [AppImage, deb]
   category: Office
   maintainer: fabmnt
-mac:
-  target: [dmg]
-  category: public.app-category.productivity
 win:
   target: [nsis]

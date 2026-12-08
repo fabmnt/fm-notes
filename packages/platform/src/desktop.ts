@@ -27,12 +27,9 @@ function createDesktopUpdater(
     subscribe: store.subscribe,
     check: () => updates.check(),
     async apply({ discardUnsavedChanges = false } = {}) {
-      const { status } = store.get();
-      if (status.state !== "ready") return "not-ready";
+      if (store.get().status.state !== "ready") return "not-ready";
 
-      // Descargar solo abre el navegador: la app sigue abierta y no hay nada que esperar.
-      const closesApp = status.applyMode === "restart";
-      const isSettled = closesApp ? await leaveGuard.settle() : true;
+      const isSettled = await leaveGuard.settle();
       // Electron no muestra el aviso `beforeunload`: si quedan cambios, pregunta la UI.
       if (!isSettled && !discardUnsavedChanges) return "unsaved-changes";
 

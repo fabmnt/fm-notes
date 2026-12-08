@@ -64,12 +64,12 @@ Mientras un elemento recién creado no tiene id real del servidor (id con prefij
 - Cualquier intento de abrir una ventana nueva se redirige al navegador del sistema.
 - "Abrir" un enlace solo acepta URLs `http`/`https`; otros protocolos se ignoran.
 - "Ver aquí" usa `<webview>` (no lo bloquea `X-Frame-Options`). Los webviews se crean sin preload, sin Node y con aislamiento de contexto.
-- En macOS la app sigue viva al cerrar todas las ventanas y reabre una al activar el icono; en Linux y Windows se cierra.
+- La app se cierra al cerrar todas las ventanas. Solo hay builds para Linux y Windows; macOS no está soportado.
 
 ### 2.5 Despliegue
 
 - **Web:** Vercel compila `@fm-notes/web` y redirige cualquier ruta a `index.html` (las rutas profundas funcionan al recargar).
-- **Escritorio:** al empujar un tag `v*`, GitHub Actions genera instaladores sin firmar (AppImage, deb, exe, dmg) y crea una release. Falla a propósito si falta la variable de repositorio `VITE_CONVEX_URL`. La release incluye también `latest*.yml` y `*.blockmap`, que las apps instaladas leen para actualizarse.
+- **Escritorio:** al empujar un tag `v*`, GitHub Actions genera instaladores sin firmar (AppImage, deb, exe) y crea una release. Falla a propósito si falta la variable de repositorio `VITE_CONVEX_URL`. La release incluye también `latest*.yml` y `*.blockmap`, que las apps instaladas leen para actualizarse.
 
 ### 2.6 Actualizar a la última versión
 
@@ -94,7 +94,6 @@ Web y escritorio comparten la misma UI; cambia de dónde sale la versión nueva 
 - Busca al arrancar y cada hora. La versión se muestra como el semver de la release (`0.3.0`).
 - Windows (NSIS), Linux AppImage y Linux deb: descarga en segundo plano y ofrece **Reiniciar**, que guarda lo pendiente, instala y vuelve a abrir la app. Si el usuario cierra la app sin reiniciar, se instala al salir. El deb pide la contraseña del sistema para instalar.
 - Si los cambios no se pueden guardar en 5 segundos (por ejemplo, sin conexión), la app no se cierra y pregunta: "Hay cambios que no se pudieron guardar. Si actualizas ahora, se perderán.", con **Actualizar igualmente** y **Cancelar**.
-- macOS: los instaladores no están firmados y macOS no permite instalar actualizaciones automáticas en ese caso, así que el botón es **Descargar** y abre la última release en el navegador.
 - Un AppImage ejecutado sin su runtime (carpeta `linux-unpacked`) no puede actualizarse: el pie dice "Versión de desarrollo".
 
 ---

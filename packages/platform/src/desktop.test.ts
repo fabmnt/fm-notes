@@ -1,17 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDesktopPlatform } from "./desktop";
-import type { DesktopBridge, UpdateApplyMode, UpdateSnapshot } from "./index";
+import type { DesktopBridge, UpdateSnapshot } from "./index";
 
-function readySnapshot(applyMode: UpdateApplyMode): UpdateSnapshot {
-  return { currentVersion: "0.2.0", status: { state: "ready", version: "0.3.0", applyMode } };
-}
+const readySnapshot: UpdateSnapshot = {
+  currentVersion: "0.2.0",
+  status: { state: "ready", version: "0.3.0", applyMode: "restart" },
+};
 
 /** Plataforma de escritorio con un puente falso que ya informa de una versión lista. */
 async function desktopWithReadyUpdate({
-  applyMode = "restart",
   saveTask = async () => {},
 }: {
-  applyMode?: UpdateApplyMode;
   saveTask?: () => Promise<void>;
 } = {}) {
   const bridgeApply = vi.fn(async () => {});
@@ -19,7 +18,7 @@ async function desktopWithReadyUpdate({
     platform: "linux",
     openExternal: async () => {},
     updates: {
-      getSnapshot: async () => readySnapshot(applyMode),
+      getSnapshot: async () => readySnapshot,
       onSnapshot: () => () => {},
       check: async () => {},
       apply: bridgeApply,
@@ -54,16 +53,6 @@ describe("createDesktopPlatform: aplicar actualización", () => {
     });
 
     expect(await updates.apply({ discardUnsavedChanges: true })).toBe("applied");
-    expect(bridgeApply).toHaveBeenCalledOnce();
-  });
-
-  it("solo abre la descarga en macOS, sin esperar guardados", async () => {
-    const { updates, bridgeApply } = await desktopWithReadyUpdate({
-      applyMode: "download",
-      saveTask: () => new Promise(() => {}),
-    });
-
-    expect(await updates.apply()).toBe("applied");
     expect(bridgeApply).toHaveBeenCalledOnce();
   });
 

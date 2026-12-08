@@ -1,12 +1,12 @@
 import type { UpdateStatus } from "@fm-notes/platform";
 import { cn } from "@fm-notes/ui";
-import { Download, RefreshCw } from "lucide-react";
-import { applyLabel } from "./update-copy";
+import { RefreshCw } from "lucide-react";
+import { ApplyUpdateControl } from "./apply-update-control";
 import { useAppUpdate } from "./use-app-update";
 
 /** Pie de la barra lateral: versión en uso y búsqueda manual de actualizaciones. */
 export function VersionStatus() {
-  const { currentVersion, status, check, apply } = useAppUpdate();
+  const { currentVersion, status, check } = useAppUpdate();
 
   if (status.state === "unsupported") {
     return <p className="px-2 text-xs text-ink-muted">Versión de desarrollo</p>;
@@ -16,7 +16,7 @@ export function VersionStatus() {
   const isReady = status.state === "ready";
 
   return (
-    <div className="flex items-center gap-2 px-2 text-xs text-ink-muted">
+    <div className="flex flex-wrap items-center gap-2 px-2 text-xs text-ink-muted">
       <div className="min-w-0 flex-1">
         <p className="truncate" title={currentVersion}>
           {currentVersion ? `Versión ${currentVersion}` : "Versión"}
@@ -30,14 +30,7 @@ export function VersionStatus() {
         </p>
       </div>
       {isReady ? (
-        <button
-          type="button"
-          onClick={() => void apply()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-1 font-medium text-white transition hover:opacity-90"
-        >
-          <Download className="size-3.5" />
-          {applyLabel[status.applyMode]}
-        </button>
+        <ApplyUpdateControl applyMode={status.applyMode} compact />
       ) : (
         <button
           type="button"

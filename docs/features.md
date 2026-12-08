@@ -80,18 +80,20 @@ Web y escritorio comparten la misma UI; cambia de dónde sale la versión nueva 
 - El pie de la barra lateral muestra la versión en uso y un botón **Buscar actualizaciones** (icono de flechas). Debajo, el estado: "Buscando actualizaciones…", "Tienes la última versión", "Descargando actualización (N %)", "Versión nueva lista" o "No se pudo buscar actualizaciones" (el detalle del error está en el tooltip).
 - Cuando hay una versión lista aparece un aviso flotante (abajo a la derecha; en móvil, encima de la barra inferior) con el botón para aplicarla. Se puede cerrar con la X; la acción sigue disponible en el pie de la barra lateral.
 - En desarrollo (`pnpm dev`) no se busca nada y el pie dice "Versión de desarrollo".
+- **Nada se pierde al actualizar.** Antes de recargar o reiniciar, la app envía ya los guardados que esperaban a que el usuario dejara de escribir (500 ms en textos, 800 ms en dibujos) y espera a que Convex confirme todos los cambios, como mucho 5 segundos. Mientras tanto el botón dice "Guardando cambios…".
 
 **Web:**
 
 - Cada build publica `/version.json` con su id (fecha ISO de compilación). La versión se muestra como esa fecha.
-- La app compara su id con el de `/version.json` al cargar, cada 5 minutos, al volver a la pestaña y al pulsar el botón. Cualquier id distinto cuenta como versión nueva (también un rollback).
-- **Recargar** recarga la página y carga el despliegue nuevo.
-- Si una pestaña de una build anterior intenta cargar una parte que se carga bajo demanda (por ejemplo, el lienzo de dibujo) y esa parte ya no existe tras un despliegue, la página se recarga sola con la versión nueva. Lo hace como mucho una vez por build para no entrar en bucle si la versión nueva también falla. Si en ese momento hay cambios sin confirmar en Convex, el navegador pregunta antes de salir.
+- La app compara su id con el de `/version.json` al cargar, cada 5 minutos, al volver a la pestaña y al pulsar el botón. Cualquier id distinto cuenta como versión nueva (también un rollback). Si el servidor no termina de responder en 10 segundos, la búsqueda falla y se puede volver a intentar.
+- **Recargar** guarda lo pendiente y recarga la página con el despliegue nuevo. Si tras 5 segundos algo sigue sin confirmar (por ejemplo, sin conexión), recarga igualmente y el navegador pregunta antes de salir.
+- Si una pestaña de una build anterior intenta cargar una parte que se carga bajo demanda (por ejemplo, el lienzo de dibujo) y esa parte ya no existe tras un despliegue, la página guarda lo pendiente y se recarga sola con la versión nueva. Mientras tanto, esa parte muestra "No se pudo cargar el dibujo…" y el resto de la nota sigue funcionando. Lo hace como mucho una vez por build para no entrar en bucle si la versión nueva también falla.
 
 **Escritorio (`electron-updater`, feed en las releases de GitHub):**
 
 - Busca al arrancar y cada hora. La versión se muestra como el semver de la release (`0.3.0`).
-- Windows (NSIS), Linux AppImage y Linux deb: descarga en segundo plano y ofrece **Reiniciar**, que instala y vuelve a abrir la app. Si el usuario cierra la app sin reiniciar, se instala al salir. El deb pide la contraseña del sistema para instalar.
+- Windows (NSIS), Linux AppImage y Linux deb: descarga en segundo plano y ofrece **Reiniciar**, que guarda lo pendiente, instala y vuelve a abrir la app. Si el usuario cierra la app sin reiniciar, se instala al salir. El deb pide la contraseña del sistema para instalar.
+- Si los cambios no se pueden guardar en 5 segundos (por ejemplo, sin conexión), la app no se cierra y pregunta: "Hay cambios que no se pudieron guardar. Si actualizas ahora, se perderán.", con **Actualizar igualmente** y **Cancelar**.
 - macOS: los instaladores no están firmados y macOS no permite instalar actualizaciones automáticas en ese caso, así que el botón es **Descargar** y abre la última release en el navegador.
 - Un AppImage ejecutado sin su runtime (carpeta `linux-unpacked`) no puede actualizarse: el pie dice "Versión de desarrollo".
 

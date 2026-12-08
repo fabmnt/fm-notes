@@ -1,8 +1,9 @@
 import { ElementsHostProvider } from "@fm-notes/elements";
 import type { Platform } from "@fm-notes/platform";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { createBrowserRouter, createHashRouter, RouterProvider } from "react-router";
+import { settlePendingWrites } from "./data/pending-writes";
 import { PlatformProvider } from "./providers/platform";
 import { routes } from "./routes";
 
@@ -22,6 +23,12 @@ export function FmNotesApp({ platform, convexUrl, history = "browser" }: FmNotes
     [history],
   );
   const host = useMemo(() => ({ platform }), [platform]);
+
+  // Recargar o reiniciar para actualizar espera a que se guarde lo pendiente.
+  useEffect(
+    () => platform.leaveGuard.register(() => settlePendingWrites(convex)),
+    [platform, convex],
+  );
 
   return (
     <ConvexProvider client={convex}>

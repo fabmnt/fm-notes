@@ -37,9 +37,19 @@ export interface AppUpdater {
   subscribe(listener: () => void): () => void;
   /** Busca una versión nueva. No lanza: los fallos acaban en `status.state === "error"`. */
   check(): Promise<void>;
-  /** Aplica la versión `ready` según su `applyMode`. No hace nada en otro estado. */
-  apply(): Promise<void>;
+  /**
+   * Aplica la versión `ready` según su `applyMode`. Antes de recargar o reiniciar espera a que
+   * terminen los guardados pendientes (`Platform.leaveGuard`).
+   *
+   * - `"unsaved-changes"`: los guardados no terminaron a tiempo y la app sigue abierta. Pasa
+   *   `discardUnsavedChanges` para aplicarla igualmente. En web nunca ocurre: se recarga y el
+   *   navegador pregunta por su cuenta si quedan cambios sin confirmar.
+   * - `"not-ready"`: no hay una versión lista; no hace nada.
+   */
+  apply(options?: { discardUnsavedChanges?: boolean }): Promise<UpdateApplyResult>;
 }
+
+export type UpdateApplyResult = "applied" | "unsaved-changes" | "not-ready";
 
 /** Contenedor observable mínimo para implementar `AppUpdater`. */
 export function createUpdateStore(initial: UpdateSnapshot) {

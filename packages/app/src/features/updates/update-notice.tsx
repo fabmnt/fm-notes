@@ -1,12 +1,12 @@
-import { Button } from "@fm-notes/ui";
 import { Sparkles, X } from "lucide-react";
 import { useState } from "react";
-import { applyLabel, readyHint, readyTitle } from "./update-copy";
+import { ApplyUpdateControl } from "./apply-update-control";
+import { readyHint, readyTitle } from "./update-copy";
 import { useAppUpdate } from "./use-app-update";
 
 /** Aviso flotante cuando hay una versión lista. Al cerrarlo, la acción sigue en la barra lateral. */
 export function UpdateNotice() {
-  const { status, apply } = useAppUpdate();
+  const { status } = useAppUpdate();
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
 
   if (status.state !== "ready") return null;
@@ -24,9 +24,7 @@ export function UpdateNotice() {
           <p className="text-sm font-medium">{readyTitle(status)}</p>
           <p className="text-xs text-ink-muted">{readyHint(status)}</p>
         </div>
-        <Button variant="primary" onClick={() => void apply()}>
-          {applyLabel[status.applyMode]}
-        </Button>
+        <ApplyUpdateControl applyMode={status.applyMode} />
       </div>
       <button
         type="button"

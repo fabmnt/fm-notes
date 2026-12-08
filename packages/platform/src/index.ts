@@ -1,6 +1,14 @@
+import type { LeaveGuard } from "./leave-guard";
 import type { AppUpdater, UpdateSnapshot } from "./updates";
 
-export type { AppUpdater, UpdateApplyMode, UpdateSnapshot, UpdateStatus } from "./updates";
+export type { LeaveGuard } from "./leave-guard";
+export type {
+  AppUpdater,
+  UpdateApplyMode,
+  UpdateApplyResult,
+  UpdateSnapshot,
+  UpdateStatus,
+} from "./updates";
 
 /**
  * Lo que cambia entre navegador y Electron. Los datos NO pasan por aquí:
@@ -12,6 +20,8 @@ export interface Platform {
   webEmbed: "iframe" | "webview";
   openExternal(url: string): Promise<void>;
   updates: AppUpdater;
+  /** Lo que debe terminar antes de recargar o cerrar la app. La app registra sus guardados aquí. */
+  leaveGuard: LeaveGuard;
 }
 
 /** Canales IPC compartidos entre main y preload de Electron. */
@@ -32,6 +42,7 @@ export interface DesktopBridge {
     getSnapshot(): Promise<UpdateSnapshot>;
     onSnapshot(listener: (snapshot: UpdateSnapshot) => void): () => void;
     check(): Promise<void>;
+    /** Instala la versión lista. El renderer ya esperó a sus guardados: no lo bloquea `beforeunload`. */
     apply(): Promise<void>;
   };
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LeaveGuard } from "./leave-guard";
 import { reloadOnStaleChunks } from "./stale-chunk-reload";
 
 const reload = vi.fn();
@@ -10,6 +11,27 @@ function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => void values.set(key, value),
   };
+}
+
+/** Guardia cuyas esperas terminan cuando el test llama a `finish`. */
+function controlledGuard() {
+  const waiting: Array<(settled: boolean) => void> = [];
+  const guard: LeaveGuard = {
+    register: () => () => {},
+    settle: () => new Promise((resolve) => waiting.push(resolve)),
+  };
+  return {
+    guard,
+    finish: async (settled = true) => {
+      for (const resolve of waiting.splice(0)) resolve(settled);
+      await Promise.resolve();
+    },
+  };
+}
+
+function listen(buildId: string | undefined, guard: LeaveGuard) {
+  stopListening();
+  stopListening = reloadOnStaleChunks({ buildId, leaveGuard: guard });
 }
 
 function failChunkLoad(): Event {
@@ -26,59 +48,81 @@ beforeEach(() => {
 
 afterEach(() => {
   stopListening();
+  stopListening = () => {};
   vi.unstubAllGlobals();
 });
 
 describe("reloadOnStaleChunks", () => {
-  it("recarga y evita el error cuando falta un chunk de la build anterior", () => {
-    stopListening = reloadOnStaleChunks("build-a");
+  it("evita el error y recarga cuando terminan los guardados pendientes", async () => {
+    const { guard, finish } = controlledGuard();
+    listen("build-a", guard);
 
     const event = failChunkLoad();
-
-    expect(reload).toHaveBeenCalledOnce();
     expect(event.defaultPrevented).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+
+    await finish();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
-  it("no recarga dos veces la misma build para no entrar en bucle", () => {
-    stopListening = reloadOnStaleChunks("build-a");
+  it("recarga aunque los guardados no terminen a tiempo (el navegador pregunta)", async () => {
+    const { guard, finish } = controlledGuard();
+    listen("build-a", guard);
+
+    failChunkLoad();
+    await finish(false);
+
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("no recarga dos veces la misma build para no entrar en bucle", async () => {
+    const { guard, finish } = controlledGuard();
+    listen("build-a", guard);
     failChunkLoad();
 
     const second = failChunkLoad();
+    await finish();
 
     expect(reload).toHaveBeenCalledOnce();
     expect(second.defaultPrevented).toBe(false);
   });
 
-  it("vuelve a recargar una vez si la build nueva tampoco encuentra el chunk", () => {
-    stopListening = reloadOnStaleChunks("build-a");
+  it("vuelve a recargar una vez si la build nueva tampoco encuentra el chunk", async () => {
+    const { guard, finish } = controlledGuard();
+    listen("build-a", guard);
     failChunkLoad();
-    stopListening();
+    await finish();
 
-    stopListening = reloadOnStaleChunks("build-b");
+    listen("build-b", guard);
     failChunkLoad();
     failChunkLoad();
+    await finish();
 
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
-  it("no recarga si no hay sessionStorage", () => {
+  it("no recarga si no hay sessionStorage", async () => {
     vi.stubGlobal("sessionStorage", {
       getItem: () => {
         throw new DOMException("blocked", "SecurityError");
       },
     });
-    stopListening = reloadOnStaleChunks("build-a");
+    const { guard, finish } = controlledGuard();
+    listen("build-a", guard);
 
     const event = failChunkLoad();
+    await finish();
 
     expect(reload).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("no hace nada en desarrollo (sin id de build)", () => {
-    stopListening = reloadOnStaleChunks(undefined);
+  it("no hace nada en desarrollo (sin id de build)", async () => {
+    const { guard, finish } = controlledGuard();
+    listen(undefined, guard);
 
     failChunkLoad();
+    await finish();
 
     expect(reload).not.toHaveBeenCalled();
   });

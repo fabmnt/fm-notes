@@ -67,6 +67,11 @@ export function setupAutoUpdates() {
   async function apply() {
     if (snapshot.status.state !== "ready") return;
     if (!canInstall) return shell.openExternal(MANUAL_DOWNLOAD_URL);
+    // El renderer ya esperó a sus guardados o el usuario aceptó perderlos. Sin esto, el
+    // `beforeunload` de Convex cancela el cierre en silencio y la actualización no se instala.
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.on("will-prevent-unload", (event) => event.preventDefault());
+    }
     autoUpdater.quitAndInstall(true, true);
   }
 

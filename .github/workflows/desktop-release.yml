@@ -1,21 +1,55 @@
 name: Desktop release
 
-# Push a version tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`) to build
-# the installers for Linux, Windows and macOS and attach them to a GitHub release.
+# Every push to main (a merged PR) publishes a patch release: v0.2.0 -> v0.2.1.
+# For a minor or major release, push the tag yourself instead
+# (e.g. `git tag v0.3.0 && git push origin v0.3.0`).
+# Both build the installers for Linux, Windows and macOS and attach them to a GitHub release.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: write
 
+# One release at a time, so two quick merges never compute the same version.
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: desktop-release
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Choose version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - id: pick
+        name: Pick the release tag
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A tag pushed by hand on this commit already released it.
+          if git tag --points-at HEAD --list 'v*' | grep -q .; then
+            echo "This commit is already released; skipping."
+            exit 0
+          fi
+
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          echo "tag=v${major:-0}.${minor:-0}.$(( ${patch:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.os }})
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -52,7 +86,8 @@ jobs:
         env:
           # No signing certificates yet: build unsigned installers.
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: pnpm exec electron-builder --publish never -c.extraMetadata.version="${GITHUB_REF_NAME#v}"
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+        run: pnpm exec electron-builder --publish never -c.extraMetadata.version="${RELEASE_TAG#v}"
 
       # latest*.yml and *.blockmap are the feed that installed apps read to update themselves.
       - uses: actions/upload-artifact@v4
@@ -69,7 +104,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -78,9 +113,12 @@ jobs:
           path: installers
           merge-multiple: true
 
+      # On a main push the tag does not exist yet: --target creates it on the merged commit.
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: >
-          gh release create "$GITHUB_REF_NAME" installers/*
-          --repo "$GITHUB_REPOSITORY" --title "FM Notes $GITHUB_REF_NAME" --generate-notes
+          gh release create "$RELEASE_TAG" installers/*
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "FM Notes $RELEASE_TAG" --generate-notes

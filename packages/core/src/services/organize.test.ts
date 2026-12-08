@@ -3,11 +3,11 @@ import { deriveStatus, isPending, orderBetween, searchableText, toggleIn } from 
 import { emptyPayload, payloadFromRichText, payloadFromText } from "./payloads";
 
 describe("organize", () => {
-  it("pasa de inbox a organized al tener etiqueta o idea", () => {
-    expect(deriveStatus({ status: "inbox", tagIds: [], ideaIds: [] })).toBe("inbox");
-    expect(deriveStatus({ status: "inbox", tagIds: ["t"], ideaIds: [] })).toBe("organized");
-    expect(deriveStatus({ status: "organized", tagIds: [], ideaIds: ["i"] })).toBe("organized");
-    expect(deriveStatus({ status: "archived", tagIds: ["t"], ideaIds: [] })).toBe("archived");
+  it("pasa de inbox a organized al tener etiqueta", () => {
+    expect(deriveStatus({ status: "inbox", tagIds: [] })).toBe("inbox");
+    expect(deriveStatus({ status: "inbox", tagIds: ["t"] })).toBe("organized");
+    expect(deriveStatus({ status: "organized", tagIds: [] })).toBe("inbox");
+    expect(deriveStatus({ status: "archived", tagIds: ["t"] })).toBe("archived");
   });
 
   it("cualquier elemento puede ser tarea pendiente", () => {
@@ -30,7 +30,7 @@ describe("organize", () => {
 
   it("detecta URLs al capturar texto", () => {
     expect(payloadFromText("https://convex.dev").kind).toBe("link");
-    expect(payloadFromText("una idea").kind).toBe("text");
+    expect(payloadFromText("una nota").kind).toBe("text");
   });
 
   it("conserva el documento TipTap al capturar texto enriquecido y detecta URLs", () => {

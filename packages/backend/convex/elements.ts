@@ -36,21 +36,6 @@ export const byTag = query({
   },
 });
 
-export const byIdea = query({
-  args: { ideaId: v.id("ideas") },
-  handler: async (ctx, { ideaId }) => {
-    const links = await ctx.db
-      .query("elementIdeas")
-      .withIndex("by_idea", (q) => q.eq("ideaId", ideaId))
-      .collect();
-    const els = await Promise.all(links.map((l) => ctx.db.get(l.elementId)));
-    return presentAll(
-      ctx,
-      els.filter((e) => e !== null),
-    );
-  },
-});
-
 /** To-dos abiertos y cualquier elemento marcado como tarea. */
 export const pending = query({
   args: {},
@@ -98,7 +83,6 @@ export const create = mutation({
         status: "inbox",
         action: null,
         tagIds: [],
-        ideaIds: [],
         payload,
       }),
     );
@@ -155,19 +139,6 @@ async function setTag(ctx: MutationCtx, elementId: Id<"elements">, tagId: Id<"ta
   await patchElement(ctx, elementId, { tagIds: toggleIn(el.tagIds, tagId) });
 }
 
-async function setIdea(ctx: MutationCtx, elementId: Id<"elements">, ideaId: Id<"ideas">) {
-  const el = await ctx.db.get(elementId);
-  if (!el) throw new Error("Elemento no encontrado");
-  const link = await ctx.db
-    .query("elementIdeas")
-    .withIndex("by_element", (q) => q.eq("elementId", elementId))
-    .filter((q) => q.eq(q.field("ideaId"), ideaId))
-    .first();
-  if (link) await ctx.db.delete(link._id);
-  else await ctx.db.insert("elementIdeas", { elementId, ideaId });
-  await patchElement(ctx, elementId, { ideaIds: toggleIn(el.ideaIds, ideaId) });
-}
-
 export const toggleTag = mutation({
   args: { id: v.id("elements"), tagId: v.id("tags") },
   handler: (ctx, { id, tagId }) => setTag(ctx, id, tagId),
@@ -187,28 +158,6 @@ export const addTagByName = mutation({
       existing?._id ?? (await ctx.db.insert("tags", { name: clean, color: pickColor(clean) }));
     const el = await ctx.db.get(id);
     if (el && !el.tagIds.includes(tagId)) await setTag(ctx, id, tagId);
-  },
-});
-
-export const toggleIdea = mutation({
-  args: { id: v.id("elements"), ideaId: v.id("ideas") },
-  handler: (ctx, { id, ideaId }) => setIdea(ctx, id, ideaId),
-});
-
-/** Crea una idea nueva y le asigna el elemento. */
-export const addToNewIdea = mutation({
-  args: { id: v.id("elements"), title: v.string() },
-  handler: async (ctx, { id, title }) => {
-    const clean = title.trim();
-    if (!clean) return;
-    const ideaId = await ctx.db.insert("ideas", {
-      title: clean,
-      summary: "",
-      color: pickColor(clean),
-      updatedAt: Date.now(),
-    });
-    await setIdea(ctx, id, ideaId);
-    return ideaId;
   },
 });
 
@@ -233,6 +182,59 @@ export const completeTask = mutation({
 export const archive = mutation({
   args: { id: v.id("elements") },
   handler: (ctx, { id }) => patchElement(ctx, id, { status: "archived" }).then(() => undefined),
+});
+
+export const reorder = mutation({
+  args: {
+    id: v.id("elements"),
+    beforeId: v.optional(v.id("elements")),
+    afterId: v.optional(v.id("elements")),
+  },
+  handler: async (ctx, { id, beforeId, afterId }) => {
+    const el = await ctx.db.get(id);
+    if (!el) return;
+
+    const before = beforeId ? await ctx.db.get(beforeId) : null;
+    const after = afterId ? await ctx.db.get(afterId) : null;
+    const validBefore = before && before.noteId === el.noteId ? before : null;
+    const validAfter = after && after.noteId === el.noteId ? after : null;
+
+    const nextOrder = orderBetween(validBefore?.order, validAfter?.order);
+    const needsRebalance =
+      validBefore !== null &&
+      validAfter !== null &&
+      (nextOrder === validBefore.order ||
+        nextOrder === validAfter.order ||
+        validAfter.order - validBefore.order < 1e-6);
+
+    if (!needsRebalance) {
+      await patchElement(ctx, id, { order: nextOrder });
+      return;
+    }
+
+    const siblings = await ctx.db
+      .query("elements")
+      .withIndex("by_note_order", (q) => q.eq("noteId", el.noteId))
+      .collect();
+    const withoutEl = siblings.filter((item) => item._id !== id);
+    let insertAt = withoutEl.length;
+    if (validAfter) {
+      const idx = withoutEl.findIndex((item) => item._id === validAfter._id);
+      if (idx !== -1) insertAt = idx;
+    } else if (validBefore) {
+      const idx = withoutEl.findIndex((item) => item._id === validBefore._id);
+      if (idx !== -1) insertAt = idx + 1;
+    }
+    const reordered = [...withoutEl.slice(0, insertAt), el, ...withoutEl.slice(insertAt)];
+    for (let i = 0; i < reordered.length; i++) {
+      const item = reordered[i];
+      if (!item) continue;
+      const targetOrder = i + 1;
+      if (item.order !== targetOrder) {
+        await patchElement(ctx, item._id, { order: targetOrder });
+      }
+    }
+  },
 });
 
 export const remove = mutation({

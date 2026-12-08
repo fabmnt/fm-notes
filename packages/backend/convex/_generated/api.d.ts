@@ -10,7 +10,6 @@
 
 import type * as elements from "../elements.js";
 import type * as files from "../files.js";
-import type * as ideas from "../ideas.js";
 import type * as lib_elements from "../lib/elements.js";
 import type * as lib_unfurl from "../lib/unfurl.js";
 import type * as links from "../links.js";
@@ -26,7 +25,6 @@ import type {
 declare const fullApi: ApiFromModules<{
   elements: typeof elements;
   files: typeof files;
-  ideas: typeof ideas;
   "lib/elements": typeof lib_elements;
   "lib/unfurl": typeof lib_unfurl;
   links: typeof links;

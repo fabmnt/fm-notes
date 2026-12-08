@@ -86,6 +86,7 @@ export function NotePage() {
         <ElementList
           elements={elements}
           variant="note"
+          reorderable
           empty="Inbox vacío. Escribe abajo para añadir tu primer elemento."
         />
         <div ref={endRef} />

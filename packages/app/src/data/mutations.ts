@@ -26,7 +26,6 @@ type ElementListQuery = FunctionReference<"query", "public", never, ElementView[
 
 const ALL_ELEMENT_QUERIES: ElementListQuery[] = [
   api.elements.byNote as unknown as ElementListQuery,
-  api.elements.byIdea as unknown as ElementListQuery,
   api.elements.byTag as unknown as ElementListQuery,
   api.elements.pending as unknown as ElementListQuery,
   api.elements.search as unknown as ElementListQuery,
@@ -140,7 +139,6 @@ export const useCreateElement = () =>
       status: "inbox",
       action: null,
       tagIds: [],
-      ideaIds: [],
       payload: typedPayload,
       pending: isPending({ status: "inbox", action: null, payload: typedPayload }),
       searchText: searchableText(typedPayload),
@@ -228,48 +226,6 @@ export const useAddTagByName = () =>
     }
   });
 
-export const useToggleIdea = () =>
-  useMutation(api.elements.toggleIdea).withOptimisticUpdate((store, { id, ideaId }) => {
-    const updated = patchInQueries(store, ALL_ELEMENT_QUERIES, id, (el) =>
-      withOptimisticDerived(el, { ideaIds: toggleIn(el.ideaIds, ideaId) }),
-    );
-    const byIdea = store.getQuery(api.elements.byIdea, { ideaId });
-    if (byIdea && updated) {
-      const hasIdea = updated.ideaIds.includes(ideaId);
-      const exists = byIdea.some((el) => el._id === id);
-      if (hasIdea && !exists) store.setQuery(api.elements.byIdea, { ideaId }, [...byIdea, updated]);
-      else if (!hasIdea && exists)
-        store.setQuery(
-          api.elements.byIdea,
-          { ideaId },
-          byIdea.filter((el) => el._id !== id),
-        );
-    }
-  });
-
-export const useAddToNewIdea = () =>
-  useMutation(api.elements.addToNewIdea).withOptimisticUpdate((store, { id, title }) => {
-    const clean = title.trim();
-    if (!clean) return;
-    const now = Date.now();
-    const ideaId = createId(`${OPTIMISTIC_PREFIX}idea`) as Id<"ideas">;
-    const ideas = store.getQuery(api.ideas.list, {});
-    if (ideas !== undefined) {
-      const newIdea: Doc<"ideas"> = {
-        _id: ideaId,
-        _creationTime: now,
-        title: clean,
-        summary: "",
-        color: pickColor(clean),
-        updatedAt: now,
-      };
-      store.setQuery(api.ideas.list, {}, [newIdea, ...ideas]);
-    }
-    patchInQueries(store, ALL_ELEMENT_QUERIES, id, (el) =>
-      withOptimisticDerived(el, { ideaIds: [...el.ideaIds, ideaId] }),
-    );
-  });
-
 export const useArchiveElement = () =>
   useMutation(api.elements.archive).withOptimisticUpdate((store, { id }) => {
     removeFromQueries(
@@ -281,15 +237,49 @@ export const useArchiveElement = () =>
       ],
       (el) => el._id === id,
     );
-    patchInQueries(
-      store,
-      [
-        api.elements.byTag as unknown as ElementListQuery,
-        api.elements.byIdea as unknown as ElementListQuery,
-      ],
-      id,
-      (el) => withOptimisticDerived(el, { status: "archived" }),
+    patchInQueries(store, [api.elements.byTag as unknown as ElementListQuery], id, (el) =>
+      withOptimisticDerived(el, { status: "archived" }),
     );
+  });
+
+export const useReorderElement = () =>
+  useMutation(api.elements.reorder).withOptimisticUpdate((store, { id, beforeId, afterId }) => {
+    for (const { args, value } of store.getAllQueries(api.elements.byNote)) {
+      if (!value) continue;
+      const current = value.find((el) => el._id === id);
+      if (!current) continue;
+
+      const without = value.filter((el) => el._id !== id);
+      const beforeIdx = beforeId ? without.findIndex((el) => el._id === beforeId) : -1;
+      const afterIdx = afterId ? without.findIndex((el) => el._id === afterId) : -1;
+      const beforeEl = beforeIdx !== -1 ? without[beforeIdx] : undefined;
+      const afterEl = afterIdx !== -1 ? without[afterIdx] : undefined;
+
+      let insertAt = without.length;
+      if (afterIdx !== -1) insertAt = afterIdx;
+      else if (beforeIdx !== -1) insertAt = beforeIdx + 1;
+
+      const nextOrder = orderBetween(beforeEl?.order, afterEl?.order);
+      const needsRebalance =
+        beforeEl !== undefined &&
+        afterEl !== undefined &&
+        (nextOrder === beforeEl.order ||
+          nextOrder === afterEl.order ||
+          afterEl.order - beforeEl.order < 1e-6);
+
+      const reordered = [
+        ...without.slice(0, insertAt),
+        { ...current, order: nextOrder },
+        ...without.slice(insertAt),
+      ];
+
+      const nextList = needsRebalance
+        ? reordered.map((item, index) => ({ ...item, order: index + 1 }))
+        : reordered;
+
+      store.setQuery(api.elements.byNote, args, nextList);
+      break;
+    }
   });
 
 export const useRemoveElement = () =>
@@ -297,7 +287,7 @@ export const useRemoveElement = () =>
     removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el._id === id);
   });
 
-// ---------- Mutaciones sobre notas e ideas ----------
+// ---------- Mutaciones sobre notas ----------
 
 export const useCreateNote = () =>
   useMutation(api.notes.create).withOptimisticUpdate((store, { title = "" }) => {
@@ -361,18 +351,4 @@ export const useRemoveNote = () =>
     const byNote = store.getQuery(api.elements.byNote, { noteId: id });
     if (byNote !== undefined) store.setQuery(api.elements.byNote, { noteId: id }, []);
     removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el.noteId === id);
-  });
-
-export const useUpdateIdea = () =>
-  useMutation(api.ideas.update).withOptimisticUpdate((store, { id, ...patch }) => {
-    const now = Date.now();
-    const idea = store.getQuery(api.ideas.get, { id });
-    if (idea) store.setQuery(api.ideas.get, { id }, { ...idea, ...patch, updatedAt: now });
-    const list = store.getQuery(api.ideas.list, {});
-    if (list)
-      store.setQuery(
-        api.ideas.list,
-        {},
-        list.map((i) => (i._id === id ? { ...i, ...patch, updatedAt: now } : i)),
-      );
   });

@@ -1,6 +1,6 @@
 # FM Notes
 
-Notas rápidas donde cada nota es un **inbox de elementos** (texto, multimedia, dibujos, enlaces, tareas, tablas y audio) que luego se organizan en **ideas**, **etiquetas** y **pendientes**. Un único núcleo web que corre en el navegador y en escritorio (Electron), con datos en **Convex**: cualquier cambio en un cliente aparece al instante en los demás.
+Notas rápidas donde cada nota es un **inbox de elementos** (texto, multimedia, dibujos, enlaces, tareas, tablas y audio) que luego se organizan en **etiquetas** y **pendientes**. Un único núcleo web que corre en el navegador y en escritorio (Electron), con datos en **Convex**: cualquier cambio en un cliente aparece al instante en los demás.
 
 ## Requisitos
 

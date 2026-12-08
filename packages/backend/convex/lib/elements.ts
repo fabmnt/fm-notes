@@ -21,13 +21,11 @@ export function withDerived(
 export async function patchElement(
   ctx: MutationCtx,
   id: Id<"elements">,
-  patch: Partial<
-    Pick<ElementFields, "payload" | "status" | "action" | "tagIds" | "ideaIds" | "order">
-  >,
+  patch: Partial<Pick<ElementFields, "payload" | "status" | "action" | "tagIds" | "order">>,
 ) {
   const current = await ctx.db.get(id);
   if (!current) throw new Error("Elemento no encontrado");
-  const { _id, _creationTime, ...rest } = current;
+  const { _id, _creationTime, ideaIds: _legacyIdeaIds, ...rest } = current;
   await ctx.db.replace(id, withDerived({ ...rest, ...patch }));
   return current;
 }
@@ -47,13 +45,11 @@ export const presentAll = (ctx: QueryCtx, els: Doc<"elements">[]) =>
 
 /** Borra un elemento con sus relaciones y su archivo. */
 export async function deleteElement(ctx: MutationCtx, el: Doc<"elements">) {
-  for (const table of ["elementTags", "elementIdeas"] as const) {
-    const links = await ctx.db
-      .query(table)
-      .withIndex("by_element", (q) => q.eq("elementId", el._id))
-      .collect();
-    for (const link of links) await ctx.db.delete(link._id);
-  }
+  const links = await ctx.db
+    .query("elementTags")
+    .withIndex("by_element", (q) => q.eq("elementId", el._id))
+    .collect();
+  for (const link of links) await ctx.db.delete(link._id);
   const sid = storageIdOf(el);
   if (sid) await ctx.storage.delete(sid);
   await ctx.db.delete(el._id);

@@ -94,7 +94,7 @@ export const ELEMENT_KINDS = [
 
 /**
  * - `inbox`: capturado, sin clasificar.
- * - `organized`: tiene al menos una idea o etiqueta.
+ * - `organized`: tiene al menos una etiqueta.
  * - `archived`: fuera de la vista principal.
  */
 export const elementStatus = v.union(

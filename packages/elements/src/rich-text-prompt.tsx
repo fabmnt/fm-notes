@@ -45,7 +45,7 @@ export function RichTextPrompt({
     editorProps: {
       attributes: {
         class:
-          "prose prose-sm dark:prose-invert max-w-none min-h-10 max-h-48 overflow-y-auto px-3 py-2 text-sm outline-none [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
+          "prose prose-sm dark:prose-invert max-w-none min-h-32 max-h-64 overflow-y-auto px-3 py-2 text-sm outline-none [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
       },
       handlePaste: (_view, event) => {
         const files = event.clipboardData?.files;

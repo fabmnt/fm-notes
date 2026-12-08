@@ -1,17 +1,7 @@
 import { api, type Id } from "@fm-notes/backend";
 import { Button, cn } from "@fm-notes/ui";
 import { useQuery } from "convex/react";
-import {
-  Check,
-  CheckSquare,
-  FileText,
-  Hash,
-  Lightbulb,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, CheckSquare, FileText, Hash, Plus, Search, Trash2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { isOptimisticId, useCreateNote, useRemoveNote } from "../data/mutations";
@@ -26,7 +16,6 @@ export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const notes = useQuery(api.notes.list) ?? [];
-  const ideas = useQuery(api.ideas.list) ?? [];
   const tags = useQuery(api.tags.list) ?? [];
   const createNote = useCreateNote();
   const removeNote = useRemoveNote();
@@ -55,6 +44,18 @@ export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
         isOpen ? "translate-x-0" : "-translate-x-full",
       )}
     >
+      <div className="flex items-center justify-between px-1 md:hidden">
+        <span className="font-semibold">FM Notes</span>
+        <button
+          type="button"
+          aria-label="Cerrar menú"
+          onClick={onNavigate}
+          className="rounded-lg p-1.5 text-ink-muted transition hover:bg-surface hover:text-ink"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
       <Button variant="primary" onClick={newNote}>
         <Plus className="size-4" /> Nueva nota
       </Button>
@@ -131,19 +132,6 @@ export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
             </div>
           );
         })}
-      </Section>
-
-      <Section title="Ideas">
-        {ideas.map((i) => (
-          <Item
-            key={i._id}
-            to={`/ideas/${i._id}`}
-            onClick={onNavigate}
-            icon={<Lightbulb className="size-4 shrink-0" style={{ color: i.color }} />}
-          >
-            {i.title}
-          </Item>
-        ))}
       </Section>
 
       <Section title="Etiquetas">

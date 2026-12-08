@@ -3,13 +3,12 @@ import type { ElementAction, ElementPayload, ElementStatus } from "../models/ele
 interface Organizable {
   status: ElementStatus;
   tagIds: readonly string[];
-  ideaIds: readonly string[];
 }
 
-/** Recalcula el estado a partir de ideas/etiquetas, respetando el archivado explícito. */
+/** Recalcula el estado a partir de las etiquetas, respetando el archivado explícito. */
 export function deriveStatus(el: Organizable): ElementStatus {
   if (el.status === "archived") return "archived";
-  return el.tagIds.length > 0 || el.ideaIds.length > 0 ? "organized" : "inbox";
+  return el.tagIds.length > 0 ? "organized" : "inbox";
 }
 
 /** ¿Cuenta como pendiente? Un to-do con ítems abiertos o un elemento marcado como tarea. */

@@ -33,6 +33,7 @@ export function AppShell() {
         <main className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
+        <UpdateNotice />
         <nav
           aria-label="Navegación principal"
           className="flex shrink-0 items-center justify-around border-t border-border bg-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
@@ -90,7 +91,6 @@ export function AppShell() {
           </button>
         </nav>
       </div>
-      <UpdateNotice />
     </div>
   );
 }

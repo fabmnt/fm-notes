@@ -4,7 +4,10 @@ import { ApplyUpdateControl } from "./apply-update-control";
 import { readyHint, readyTitle } from "./update-copy";
 import { useAppUpdate } from "./use-app-update";
 
-/** Aviso flotante cuando hay una versión lista. Al cerrarlo, la acción sigue en la barra lateral. */
+/**
+ * Aviso cuando hay una versión lista. Va en el flujo de la columna (no flotante) para no tapar el
+ * compositor. Al cerrarlo, la acción sigue en la barra lateral.
+ */
 export function UpdateNotice() {
   const { status } = useAppUpdate();
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
@@ -16,7 +19,7 @@ export function UpdateNotice() {
   return (
     <section
       aria-label="Actualización disponible"
-      className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex items-start gap-3 rounded-card border border-border bg-surface p-3 shadow-lg md:inset-x-auto md:right-4 md:bottom-4 md:w-80"
+      className="mx-3 mb-3 flex shrink-0 items-start gap-3 rounded-card border border-border bg-surface p-3 shadow-sm md:mx-4 md:mb-4"
     >
       <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" />
       <div className="min-w-0 flex-1 space-y-2">

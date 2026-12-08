@@ -78,7 +78,7 @@ Web y escritorio comparten la misma UI; cambia de dónde sale la versión nueva 
 **UI común:**
 
 - El pie de la barra lateral muestra la versión en uso y un botón **Buscar actualizaciones** (icono de flechas). Debajo, el estado: "Buscando actualizaciones…", "Tienes la última versión", "Descargando actualización (N %)", "Versión nueva lista" o "No se pudo buscar actualizaciones" (el detalle del error está en el tooltip).
-- Cuando hay una versión lista aparece un aviso flotante (abajo a la derecha; en móvil, encima de la barra inferior) con el botón para aplicarla. Se puede cerrar con la X; la acción sigue disponible en el pie de la barra lateral.
+- Cuando hay una versión lista aparece un aviso al pie del contenido (debajo del compositor; en móvil, encima de la barra inferior) con el botón para aplicarla. No flota, así que nunca tapa el compositor ni otros botones. Se puede cerrar con la X; la acción sigue disponible en el pie de la barra lateral.
 - En desarrollo (`pnpm dev`) no se busca nada y el pie dice "Versión de desarrollo".
 - **Nada se pierde al actualizar.** Antes de recargar o reiniciar, la app envía ya los guardados que esperaban a que el usuario dejara de escribir (500 ms en textos, 800 ms en dibujos) y espera a que Convex confirme todos los cambios, como mucho 5 segundos. Mientras tanto el botón dice "Guardando cambios…".
 

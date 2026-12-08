@@ -86,6 +86,7 @@ Web y escritorio comparten la misma UI; cambia de dónde sale la versión nueva 
 - Cada build publica `/version.json` con su id (fecha ISO de compilación). La versión se muestra como esa fecha.
 - La app compara su id con el de `/version.json` al cargar, cada 5 minutos, al volver a la pestaña y al pulsar el botón. Cualquier id distinto cuenta como versión nueva (también un rollback).
 - **Recargar** recarga la página y carga el despliegue nuevo.
+- Si una pestaña de una build anterior intenta cargar una parte que se carga bajo demanda (por ejemplo, el lienzo de dibujo) y esa parte ya no existe tras un despliegue, la página se recarga sola con la versión nueva. Lo hace como mucho una vez por build para no entrar en bucle si la versión nueva también falla. Si en ese momento hay cambios sin confirmar en Convex, el navegador pregunta antes de salir.
 
 **Escritorio (`electron-updater`, feed en las releases de GitHub):**
 

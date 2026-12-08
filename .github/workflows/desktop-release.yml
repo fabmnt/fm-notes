@@ -54,6 +54,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: pnpm exec electron-builder --publish never -c.extraMetadata.version="${GITHUB_REF_NAME#v}"
 
+      # latest*.yml and *.blockmap are the feed that installed apps read to update themselves.
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
@@ -63,6 +64,8 @@ jobs:
             apps/desktop/release/*.deb
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
 
   release:
     name: Publish release

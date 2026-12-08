@@ -69,7 +69,30 @@ Mientras un elemento recién creado no tiene id real del servidor (id con prefij
 ### 2.5 Despliegue
 
 - **Web:** Vercel compila `@fm-notes/web` y redirige cualquier ruta a `index.html` (las rutas profundas funcionan al recargar).
-- **Escritorio:** al empujar un tag `v*`, GitHub Actions genera instaladores sin firmar (AppImage, deb, exe, dmg) y crea una release. Falla a propósito si falta la variable de repositorio `VITE_CONVEX_URL`.
+- **Escritorio:** al empujar un tag `v*`, GitHub Actions genera instaladores sin firmar (AppImage, deb, exe, dmg) y crea una release. Falla a propósito si falta la variable de repositorio `VITE_CONVEX_URL`. La release incluye también `latest*.yml` y `*.blockmap`, que las apps instaladas leen para actualizarse.
+
+### 2.6 Actualizar a la última versión
+
+Web y escritorio comparten la misma UI; cambia de dónde sale la versión nueva y cómo se aplica.
+
+**UI común:**
+
+- El pie de la barra lateral muestra la versión en uso y un botón **Buscar actualizaciones** (icono de flechas). Debajo, el estado: "Buscando actualizaciones…", "Tienes la última versión", "Descargando actualización (N %)", "Versión nueva lista" o "No se pudo buscar actualizaciones" (el detalle del error está en el tooltip).
+- Cuando hay una versión lista aparece un aviso flotante (abajo a la derecha; en móvil, encima de la barra inferior) con el botón para aplicarla. Se puede cerrar con la X; la acción sigue disponible en el pie de la barra lateral.
+- En desarrollo (`pnpm dev`) no se busca nada y el pie dice "Versión de desarrollo".
+
+**Web:**
+
+- Cada build publica `/version.json` con su id (fecha ISO de compilación). La versión se muestra como esa fecha.
+- La app compara su id con el de `/version.json` al cargar, cada 5 minutos, al volver a la pestaña y al pulsar el botón. Cualquier id distinto cuenta como versión nueva (también un rollback).
+- **Recargar** recarga la página y carga el despliegue nuevo.
+
+**Escritorio (`electron-updater`, feed en las releases de GitHub):**
+
+- Busca al arrancar y cada hora. La versión se muestra como el semver de la release (`0.3.0`).
+- Windows (NSIS), Linux AppImage y Linux deb: descarga en segundo plano y ofrece **Reiniciar**, que instala y vuelve a abrir la app. Si el usuario cierra la app sin reiniciar, se instala al salir. El deb pide la contraseña del sistema para instalar.
+- macOS: los instaladores no están firmados y macOS no permite instalar actualizaciones automáticas en ese caso, así que el botón es **Descargar** y abre la última release en el navegador.
+- Un AppImage ejecutado sin su runtime (carpeta `linux-unpacked`) no puede actualizarse: el pie dice "Versión de desarrollo".
 
 ---
 

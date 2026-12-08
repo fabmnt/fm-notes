@@ -35,5 +35,8 @@
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.12"
   }
 }

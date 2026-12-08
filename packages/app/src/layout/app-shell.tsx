@@ -3,6 +3,7 @@ import { CheckSquare, Menu, PlusCircle, Search } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { useCreateNote } from "../data/mutations";
+import { UpdateNotice } from "../features/updates/update-notice";
 import { Sidebar } from "./sidebar";
 
 export function AppShell() {
@@ -89,6 +90,7 @@ export function AppShell() {
           </button>
         </nav>
       </div>
+      <UpdateNotice />
     </div>
   );
 }

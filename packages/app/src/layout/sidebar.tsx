@@ -5,6 +5,7 @@ import { Check, CheckSquare, FileText, Hash, Plus, Search, Trash2, X } from "luc
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { isOptimisticId, useCreateNote, useRemoveNote } from "../data/mutations";
+import { VersionStatus } from "../features/updates/version-status";
 
 interface SidebarProps {
   /** Only used below the `md` breakpoint, where the sidebar is an overlay drawer. */
@@ -146,6 +147,10 @@ export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
           </Item>
         ))}
       </Section>
+
+      <div className="mt-auto border-t border-border pt-3">
+        <VersionStatus />
+      </div>
     </aside>
   );
 }

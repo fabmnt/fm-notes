@@ -10,6 +10,11 @@ files:
   - out/**
   - package.json
 asar: true
+# Feed of electron-updater: the release workflow uploads latest*.yml next to the installers.
+publish:
+  provider: github
+  owner: fabmnt
+  repo: fm-notes
 linux:
   target: [AppImage, deb]
   category: Office

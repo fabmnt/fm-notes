@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Shell Electron: proceso main + preload + renderer que monta @fm-notes/app.",
+  "homepage": "https://github.com/fabmnt/fm-notes",
+  "author": "fabmnt",
   "main": "./out/main/index.js",
   "scripts": {
     "ensure-electron": "install-electron",
@@ -15,23 +17,21 @@
     "dist": "pnpm ensure-electron && electron-vite build && electron-builder",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fm-notes/app": "workspace:*",
     "@fm-notes/platform": "workspace:*",
-    "@fm-notes/ui": "workspace:*",
-    "react": "catalog:",
-    "react-dom": "catalog:"
-  },
-  "devDependencies": {
     "@fm-notes/tsconfig": "workspace:*",
+    "@fm-notes/ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "electron": "^45.6.1",
+    "electron": "45.6.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

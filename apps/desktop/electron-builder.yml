@@ -1,5 +1,8 @@
 appId: dev.fmnotes.app
 productName: FM Notes
+# The npm package name (@fm-notes/desktop) is not a valid file name.
+executableName: fm-notes
+artifactName: fm-notes-${version}-${os}-${arch}.${ext}
 directories:
   output: release
   buildResources: build
@@ -10,6 +13,7 @@ asar: true
 linux:
   target: [AppImage, deb]
   category: Office
+  maintainer: fabmnt
 mac:
   target: [dmg]
   category: public.app-category.productivity

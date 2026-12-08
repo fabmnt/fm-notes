@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { IPC } from "@fm-notes/platform";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { setupAutoUpdates } from "./updater";
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -49,6 +50,7 @@ ipcMain.handle(IPC.openExternal, (_e, url: string) => {
 });
 
 app.whenReady().then(() => {
+  setupAutoUpdates();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -1,0 +1,4 @@
+{
+  "extends": "@fm-notes/tsconfig/react.json",
+  "include": ["src"]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@fm-notes/elements",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Registro de tipos de elemento: cada tipo aporta su vista/editor. Añadir un tipo = un archivo en src/kinds.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@fm-notes/core": "workspace:*",
+    "@fm-notes/platform": "workspace:*",
+    "@fm-notes/ui": "workspace:*",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "lucide-react": "^1.88.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@fm-notes/tsconfig": "workspace:*",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}

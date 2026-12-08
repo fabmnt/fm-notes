@@ -1,0 +1,35 @@
+{
+  "name": "@fm-notes/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Núcleo de la aplicación (features, rutas, estado). Lo montan apps/web y apps/desktop.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fm-notes/core": "workspace:*",
+    "@fm-notes/elements": "workspace:*",
+    "@fm-notes/platform": "workspace:*",
+    "@fm-notes/ui": "workspace:*",
+    "lucide-react": "^1.88.0",
+    "react-router": "^8.5.3",
+    "@fm-notes/backend": "workspace:*",
+    "convex": "^1.51.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@fm-notes/tsconfig": "workspace:*",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@fm-notes/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Validadores del contenido de elementos (convex/values) y reglas de negocio puras, compartidas por backend y UI.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "nanoid": "catalog:",
+    "convex": "^1.51.1"
+  },
+  "devDependencies": {
+    "@fm-notes/tsconfig": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

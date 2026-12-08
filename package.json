@@ -1,0 +1,27 @@
+{
+  "name": "fm-notes",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@fm-notes/backend --filter=@fm-notes/web",
+    "dev:all": "turbo run dev --filter=@fm-notes/backend --filter=@fm-notes/web --filter=@fm-notes/desktop --continue",
+    "dev:backend": "turbo run dev --filter=@fm-notes/backend",
+    "dev:web": "turbo run dev --filter=@fm-notes/web",
+    "dev:desktop": "turbo run dev --filter=@fm-notes/desktop",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "clean": "turbo run clean && rm -rf node_modules .turbo"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "@fm-notes/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["./**/*"],
+  "exclude": ["./_generated"]
+}

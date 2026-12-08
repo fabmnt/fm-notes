@@ -11,7 +11,10 @@ function TextView({ payload, onChange }: ElementViewProps<"text">) {
     extensions: [StarterKit],
     content: (payload.doc as object | null) ?? "",
     editorProps: {
-      attributes: { class: "prose prose-sm max-w-none min-h-12 outline-none" },
+      attributes: {
+        class:
+          "prose prose-sm dark:prose-invert max-w-none w-full outline-none [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
+      },
     },
     onUpdate: ({ editor }) =>
       save({ kind: "text", doc: editor.getJSON(), plain: editor.getText() }),

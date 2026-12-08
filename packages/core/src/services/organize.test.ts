@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveStatus, isPending, orderBetween, searchableText, toggleIn } from "./organize";
-import { emptyPayload, payloadFromText } from "./payloads";
+import { emptyPayload, payloadFromRichText, payloadFromText } from "./payloads";
 
 describe("organize", () => {
   it("pasa de inbox a organized al tener etiqueta o idea", () => {
@@ -31,6 +31,13 @@ describe("organize", () => {
   it("detecta URLs al capturar texto", () => {
     expect(payloadFromText("https://convex.dev").kind).toBe("link");
     expect(payloadFromText("una idea").kind).toBe("text");
+  });
+
+  it("conserva el documento TipTap al capturar texto enriquecido y detecta URLs", () => {
+    const doc = { type: "doc", content: [{ type: "paragraph" }] };
+    expect(payloadFromRichText(doc, "https://convex.dev").kind).toBe("link");
+    const rich = payloadFromRichText(doc, "  hola mundo  ");
+    expect(rich).toEqual({ kind: "text", doc, plain: "hola mundo" });
   });
 
   it("toggleIn alterna sin duplicar", () => {

@@ -49,3 +49,12 @@ export const payloadFromText = (raw: string): PayloadOf<"text"> | PayloadOf<"lin
   const value = raw.trim();
   return URL_RE.test(value) ? emptyPayload.link(value) : emptyPayload.text(value);
 };
+
+/** Texto enriquecido (TipTap) → enlace si es únicamente una URL, texto enriquecido en otro caso. */
+export const payloadFromRichText = (
+  doc: unknown,
+  plain: string,
+): PayloadOf<"text"> | PayloadOf<"link"> => {
+  const value = plain.trim();
+  return URL_RE.test(value) ? emptyPayload.link(value) : { kind: "text", doc, plain: value };
+};

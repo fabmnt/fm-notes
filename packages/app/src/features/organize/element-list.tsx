@@ -6,9 +6,11 @@ import { ElementCard } from "./element-card";
 export function ElementList({
   elements,
   empty,
+  variant = "card",
 }: {
   elements: ElementView[] | undefined;
   empty: string;
+  variant?: "card" | "note";
 }) {
   const tags = useQuery(api.tags.list) ?? [];
   const ideas = useQuery(api.ideas.list) ?? [];
@@ -17,9 +19,9 @@ export function ElementList({
   if (elements.length === 0)
     return <p className="py-12 text-center text-sm text-ink-muted">{empty}</p>;
   return (
-    <div className="space-y-3">
+    <div className={variant === "note" ? "space-y-1" : "space-y-3"}>
       {elements.map((el) => (
-        <ElementCard key={el._id} element={el} tags={tags} ideas={ideas} />
+        <ElementCard key={el._id} element={el} tags={tags} ideas={ideas} variant={variant} />
       ))}
     </div>
   );

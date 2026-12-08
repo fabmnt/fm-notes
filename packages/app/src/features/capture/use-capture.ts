@@ -1,10 +1,11 @@
 import { api, type Id } from "@fm-notes/backend";
-import { emptyPayload, payloadFromText } from "@fm-notes/core";
+import { emptyPayload, payloadFromRichText, payloadFromText } from "@fm-notes/core";
 import { useMutation } from "convex/react";
+import { useCreateElement } from "../../data/mutations";
 
-/** Casos de uso de captura: convierten texto, archivos o grabaciones en elementos del inbox. */
+/** Casos de uso de captura: convierten texto enriquecido, archivos o grabaciones en elementos. */
 export function useCapture(noteId: Id<"notes">) {
-  const create = useMutation(api.elements.create);
+  const create = useCreateElement();
   const generateUploadUrl = useMutation(api.files.generateUploadUrl);
 
   /** Sube el binario al storage de Convex y devuelve su id. */
@@ -21,12 +22,17 @@ export function useCapture(noteId: Id<"notes">) {
   };
 
   return {
-    /** Texto libre: si es una URL se guarda como enlace (el servidor trae la miniatura). */
-    async text(raw: string) {
+    /** Texto plano: si es una URL se guarda como enlace (el servidor trae la miniatura). */
+    text(raw: string) {
       if (!raw.trim()) return;
-      await create({ noteId, payload: payloadFromText(raw) });
+      return create({ noteId, payload: payloadFromText(raw) });
     },
-    empty: (kind: "text" | "todo" | "table" | "drawing") =>
+    /** Texto enriquecido (TipTap JSON): si es únicamente una URL se guarda como enlace. */
+    richText(doc: unknown, plain: string) {
+      if (!plain.trim()) return;
+      return create({ noteId, payload: payloadFromRichText(doc, plain) });
+    },
+    empty: (kind: "todo" | "table" | "drawing") =>
       create({ noteId, payload: emptyPayload[kind]() }),
     async file(file: File) {
       const storageId = await upload(file);
@@ -51,7 +57,7 @@ export function useCapture(noteId: Id<"notes">) {
     },
     async audio(blob: Blob, durationMs: number) {
       const storageId = await upload(blob);
-      await create({
+      return create({
         noteId,
         payload: { kind: "audio", storageId, mimeType: blob.type, durationMs, transcript: null },
       });

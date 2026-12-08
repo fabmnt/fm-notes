@@ -20,7 +20,7 @@ function TableView({ payload, onChange }: ElementViewProps<"table">) {
     });
 
   return (
-    <div className="overflow-x-auto">
+    <div className="w-full overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>

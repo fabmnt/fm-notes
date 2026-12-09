@@ -69,6 +69,8 @@ Mientras un elemento recién creado no tiene id real del servidor (id con prefij
 ### 2.5 Despliegue
 
 - **Web:** Vercel compila `@fm-notes/web` y redirige cualquier ruta a `index.html` (las rutas profundas funcionan al recargar).
+  - Producción usa la `VITE_CONVEX_URL` de Vercel. Las previews de cada PR (`VERCEL_ENV=preview`) usan siempre el deployment **dev** de Convex, definido en `apps/web/vite.config.ts`, para no escribir en los datos reales.
+  - Vercel no despliega Convex: el backend de producción se publica a mano (`pnpm --filter @fm-notes/backend deploy`). Mientras no se haga, la web nueva convive con el backend anterior.
 - **Escritorio:** al empujar un tag `v*`, GitHub Actions genera instaladores sin firmar (AppImage, deb, exe) y crea una release. Falla a propósito si falta la variable de repositorio `VITE_CONVEX_URL`. La release incluye también `latest*.yml` y `*.blockmap`, que las apps instaladas leen para actualizarse.
 
 ### 2.6 Actualizar a la última versión

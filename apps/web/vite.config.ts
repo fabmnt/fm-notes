@@ -7,8 +7,20 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 // `convex dev` escribe la URL del despliegue en packages/backend/.env.local.
 const backendDir = fileURLToPath(new URL("../../packages/backend", import.meta.url));
 
+/**
+ * Las previews de Vercel (una por PR) usan el deployment dev de Convex: así no escriben en los
+ * datos reales y ven el backend que se está desarrollando. Tiene prioridad sobre
+ * `VITE_CONVEX_URL` para que una variable de Vercel mal configurada no las deje sin datos.
+ */
+const PREVIEW_CONVEX_URL = "https://strong-grasshopper-278.convex.cloud";
+
+function resolveConvexUrl(mode: string): string | undefined {
+  if (process.env.VERCEL_ENV === "preview") return PREVIEW_CONVEX_URL;
+  return process.env.VITE_CONVEX_URL ?? loadEnv(mode, backendDir, "CONVEX_").CONVEX_URL;
+}
+
 export default defineConfig(({ command, mode }) => {
-  const convexUrl = process.env.VITE_CONVEX_URL ?? loadEnv(mode, backendDir, "CONVEX_").CONVEX_URL;
+  const convexUrl = resolveConvexUrl(mode);
   // Sin id en `vite dev`: el servidor de desarrollo ya recarga solo.
   const buildId = command === "build" ? new Date().toISOString() : "";
   return {

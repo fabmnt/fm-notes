@@ -51,7 +51,9 @@ function TextView({ element, payload, onChange }: ElementViewProps<"text">) {
   }, [editor, payload.doc]);
 
   return (
-    <ImageUrlsProvider urls={element.fileUrls}>
+    // Un backend anterior a las imágenes en texto no envía `fileUrls`: la web se despliega sola
+    // en Vercel y Convex a mano, así que durante un rato pueden convivir versiones distintas.
+    <ImageUrlsProvider urls={element.fileUrls ?? {}}>
       <EditorContent editor={editor} />
     </ImageUrlsProvider>
   );

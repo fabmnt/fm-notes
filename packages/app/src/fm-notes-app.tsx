@@ -4,6 +4,7 @@ import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { useEffect, useMemo } from "react";
 import { createBrowserRouter, createHashRouter, RouterProvider } from "react-router";
 import { settlePendingWrites } from "./data/pending-writes";
+import { uploadFile } from "./data/upload";
 import { PlatformProvider } from "./providers/platform";
 import { routes } from "./routes";
 
@@ -22,7 +23,10 @@ export function FmNotesApp({ platform, convexUrl, history = "browser" }: FmNotes
     () => (history === "hash" ? createHashRouter(routes) : createBrowserRouter(routes)),
     [history],
   );
-  const host = useMemo(() => ({ platform }), [platform]);
+  const host = useMemo(
+    () => ({ platform, uploadFile: (file: Blob) => uploadFile(convex, file) }),
+    [platform, convex],
+  );
 
   // Recargar o reiniciar para actualizar espera a que se guarde lo pendiente.
   useEffect(

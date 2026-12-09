@@ -8,6 +8,8 @@ export interface ElementLike<K extends ElementKind = ElementKind> {
   payload: PayloadOf<K>;
   /** URL del archivo asociado (media, audio) resuelta por el servidor. */
   fileUrl: string | null;
+  /** URLs de las imágenes incrustadas en un texto, por id de storage. */
+  fileUrls: Record<string, string>;
 }
 
 export interface ElementViewProps<K extends ElementKind> {
@@ -15,6 +17,8 @@ export interface ElementViewProps<K extends ElementKind> {
   payload: PayloadOf<K>;
   /** Persiste un nuevo payload. La app decide cuándo y cómo guardar. */
   onChange: (payload: PayloadOf<K>) => void;
+  /** Se muestra ampliado (diálogo a pantalla casi completa): la vista puede usar más espacio. */
+  expanded?: boolean;
 }
 
 export interface ElementDefinition<K extends ElementKind> {

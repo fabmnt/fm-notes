@@ -1,25 +1,17 @@
-import { api, type Id } from "@fm-notes/backend";
-import { emptyPayload, payloadFromRichText, payloadFromText } from "@fm-notes/core";
-import { useMutation } from "convex/react";
+import type { Id } from "@fm-notes/backend";
+import { emptyPayload, hasRichContent, payloadFromRichText, payloadFromText } from "@fm-notes/core";
+import { useConvex } from "convex/react";
 import { useCreateElement } from "../../data/mutations";
+import { uploadFile } from "../../data/upload";
 
-/** Casos de uso de captura: convierten texto enriquecido, archivos o grabaciones en elementos. */
+/**
+ * Casos de uso de captura: convierten texto enriquecido (con sus imágenes), archivos o
+ * grabaciones en elementos. Las imágenes no pasan por aquí: el composer las incrusta en el texto.
+ */
 export function useCapture(noteId: Id<"notes">) {
   const create = useCreateElement();
-  const generateUploadUrl = useMutation(api.files.generateUploadUrl);
-
-  /** Sube el binario al storage de Convex y devuelve su id. */
-  const upload = async (data: Blob): Promise<Id<"_storage">> => {
-    const url = await generateUploadUrl();
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": data.type || "application/octet-stream" },
-      body: data,
-    });
-    if (!res.ok) throw new Error(`Subida fallida (${res.status})`);
-    const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
-    return storageId;
-  };
+  const convex = useConvex();
+  const upload = (data: Blob) => uploadFile(convex, data);
 
   return {
     /** Texto plano: si es una URL se guarda como enlace (el servidor trae la miniatura). */
@@ -27,13 +19,14 @@ export function useCapture(noteId: Id<"notes">) {
       if (!raw.trim()) return;
       return create({ noteId, payload: payloadFromText(raw) });
     },
-    /** Texto enriquecido (TipTap JSON): si es únicamente una URL se guarda como enlace. */
+    /** Texto enriquecido (TipTap JSON, puede incluir imágenes): si es solo una URL se guarda como enlace. */
     richText(doc: unknown, plain: string) {
-      if (!plain.trim()) return;
+      if (!hasRichContent(doc, plain)) return;
       return create({ noteId, payload: payloadFromRichText(doc, plain) });
     },
     empty: (kind: "todo" | "table" | "drawing") =>
       create({ noteId, payload: emptyPayload[kind]() }),
+    /** Archivo que no es imagen: audio o multimedia (video, documentos) en su propio elemento. */
     async file(file: File) {
       const storageId = await upload(file);
       const mimeType = file.type || "application/octet-stream";

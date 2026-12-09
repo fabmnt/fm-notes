@@ -4,7 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["VITE_CONVEX_URL"],
+      "env": ["VITE_CONVEX_URL", "VERCEL_ENV"],
       "outputs": ["dist/**", "out/**", "release/**"]
     },
     "dev": {

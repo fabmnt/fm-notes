@@ -1,3 +1,4 @@
+import { cn } from "@fm-notes/ui";
 import { PenTool } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { LoadErrorBoundary } from "../load-error-boundary";
@@ -8,7 +9,12 @@ const DrawingCanvas = lazy(() => import("./drawing-canvas"));
 
 function DrawingView(props: ElementViewProps<"drawing">) {
   return (
-    <div className="h-96 overflow-hidden rounded-lg border border-border">
+    <div
+      className={cn(
+        "overflow-hidden rounded-lg border border-border",
+        props.expanded ? "h-[75vh]" : "h-96",
+      )}
+    >
       <LoadErrorBoundary
         fallback={
           <p className="flex h-full items-center justify-center p-4 text-center text-sm text-ink-muted">

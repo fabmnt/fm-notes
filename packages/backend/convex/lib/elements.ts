@@ -1,4 +1,4 @@
-import { deriveStatus, isPending, searchableText } from "@fm-notes/core";
+import { deriveStatus, imageStorageIds, isPending, searchableText } from "@fm-notes/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -30,14 +30,39 @@ export async function patchElement(
   return current;
 }
 
-/** Id de archivo asociado al elemento (media/audio), para resolver URL o borrarlo. */
+/** Id del archivo principal del elemento (media/audio), para resolver su URL. */
 export const storageIdOf = (el: Doc<"elements">): Id<"_storage"> | null =>
   el.payload.kind === "media" || el.payload.kind === "audio" ? el.payload.storageId : null;
 
-/** Lo que reciben los clientes: el documento + la URL del archivo, si tiene. */
+/**
+ * Ids de las imágenes incrustadas en un texto. El documento de TipTap no tiene
+ * validador estricto, así que se descartan los ids que no son de `_storage`.
+ */
+function embeddedImageIds(ctx: QueryCtx, el: Doc<"elements">): Id<"_storage">[] {
+  if (el.payload.kind !== "text") return [];
+  return imageStorageIds(el.payload.doc)
+    .map((id) => ctx.db.system.normalizeId("_storage", id))
+    .filter((id) => id !== null);
+}
+
+/** Todos los archivos que pertenecen al elemento: el principal y las imágenes incrustadas. */
+const ownedStorageIds = (ctx: QueryCtx, el: Doc<"elements">): Id<"_storage">[] => {
+  const main = storageIdOf(el);
+  return main ? [main] : embeddedImageIds(ctx, el);
+};
+
+/**
+ * Lo que reciben los clientes: el documento + la URL de su archivo principal
+ * (`fileUrl`) y las URLs de sus imágenes incrustadas por id de storage (`fileUrls`).
+ */
 export async function present(ctx: QueryCtx, el: Doc<"elements">) {
   const sid = storageIdOf(el);
-  return { ...el, fileUrl: sid ? await ctx.storage.getUrl(sid) : null };
+  const fileUrls: Record<string, string> = {};
+  for (const id of embeddedImageIds(ctx, el)) {
+    const url = await ctx.storage.getUrl(id);
+    if (url) fileUrls[id] = url;
+  }
+  return { ...el, fileUrl: sid ? await ctx.storage.getUrl(sid) : null, fileUrls };
 }
 
 export const presentAll = (ctx: QueryCtx, els: Doc<"elements">[]) =>
@@ -50,7 +75,9 @@ export async function deleteElement(ctx: MutationCtx, el: Doc<"elements">) {
     .withIndex("by_element", (q) => q.eq("elementId", el._id))
     .collect();
   for (const link of links) await ctx.db.delete(link._id);
-  const sid = storageIdOf(el);
-  if (sid) await ctx.storage.delete(sid);
+  for (const sid of ownedStorageIds(ctx, el)) {
+    // Un archivo ya borrado (p. ej. imagen duplicada en otra copia) no debe impedir borrar el elemento.
+    if (await ctx.db.system.get("_storage", sid)) await ctx.storage.delete(sid);
+  }
   await ctx.db.delete(el._id);
 }

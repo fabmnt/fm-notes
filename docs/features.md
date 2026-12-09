@@ -22,12 +22,12 @@ Estado del código: commit `8f35497` (reordenación de elementos). Todo lo descr
 
 ## 1. Conceptos
 
-| Concepto     | Qué es                                                                                                                                                                       |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Nota**     | Un inbox con título. No guarda contenido propio: solo agrupa elementos.                                                                                                      |
-| **Elemento** | Una pieza de contenido dentro de una nota: texto, multimedia, dibujo, enlace, lista de tareas, tabla o audio.                                                                |
-| **Etiqueta** | Nombre + color. Un elemento puede tener varias. Se crean al escribirlas, no hay pantalla de gestión.                                                                         |
-| **Tarea**    | Cualquier elemento puede marcarse como tarea (estado "Pendiente" / "Hecha").                                                                                                 |
+| Concepto     | Qué es                                                                                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nota**     | Un inbox con título. No guarda contenido propio: solo agrupa elementos.                                                                                                       |
+| **Elemento** | Una pieza de contenido dentro de una nota: texto, multimedia, dibujo, enlace, lista de tareas, tabla o audio.                                                                 |
+| **Etiqueta** | Nombre + color. Un elemento puede tener varias. Se crean al escribirlas, no hay pantalla de gestión.                                                                          |
+| **Tarea**    | Cualquier elemento puede marcarse como tarea (estado "Pendiente" / "Hecha").                                                                                                  |
 | **Estado**   | `inbox` (sin etiquetas), `organized` (con al menos una etiqueta) o `archived` (oculto de las vistas principales). El estado `inbox`/`organized` se calcula solo, no se elige. |
 
 ---
@@ -69,6 +69,8 @@ Mientras un elemento recién creado no tiene id real del servidor (id con prefij
 ### 2.5 Despliegue
 
 - **Web:** Vercel compila `@fm-notes/web` y redirige cualquier ruta a `index.html` (las rutas profundas funcionan al recargar).
+  - Producción usa la `VITE_CONVEX_URL` de Vercel. Las previews de cada PR (`VERCEL_ENV=preview`) usan siempre el deployment **dev** de Convex, definido en `apps/web/vite.config.ts`, para no escribir en los datos reales.
+  - Vercel no despliega Convex: el backend de producción se publica a mano (`pnpm --filter @fm-notes/backend deploy`). Mientras no se haga, la web nueva convive con el backend anterior.
 - **Escritorio:** al empujar un tag `v*`, GitHub Actions genera instaladores sin firmar (AppImage, deb, exe) y crea una release. Falla a propósito si falta la variable de repositorio `VITE_CONVEX_URL`. La release incluye también `latest*.yml` y `*.blockmap`, que las apps instaladas leen para actualizarse.
 
 ### 2.6 Actualizar a la última versión
@@ -102,13 +104,13 @@ Web y escritorio comparten la misma UI; cambia de dónde sale la versión nueva 
 
 ### 3.1 Rutas
 
-| Ruta             | Vista                                                     |
-| ---------------- | --------------------------------------------------------- |
+| Ruta             | Vista                                                       |
+| ---------------- | ----------------------------------------------------------- |
 | `/`              | Inicio: icono y texto "Crea una nota y empieza a escribir." |
-| `/notes/:noteId` | Nota (inbox de elementos + barra de captura)              |
-| `/tags/:tagId`   | Elementos con esa etiqueta                                |
-| `/tasks`         | Pendientes                                                |
-| `/search?q=…`    | Búsqueda                                                  |
+| `/notes/:noteId` | Nota (inbox de elementos + barra de captura)                |
+| `/tags/:tagId`   | Elementos con esa etiqueta                                  |
+| `/tasks`         | Pendientes                                                  |
+| `/search?q=…`    | Búsqueda                                                    |
 
 ### 3.2 Barra lateral (escritorio ≥ `md`)
 
@@ -145,12 +147,12 @@ Layout tipo chat:
 
 Estados:
 
-| Situación                    | Qué se ve                                                         |
-| ---------------------------- | ----------------------------------------------------------------- |
-| Cargando la nota             | Nada                                                              |
-| La nota no existe (o se borró) | "Esta nota ya no existe."                                         |
-| Cargando elementos           | "Cargando…"                                                       |
-| Sin elementos                | "Inbox vacío. Escribe abajo para añadir tu primer elemento."      |
+| Situación                      | Qué se ve                                                    |
+| ------------------------------ | ------------------------------------------------------------ |
+| Cargando la nota               | Nada                                                         |
+| La nota no existe (o se borró) | "Esta nota ya no existe."                                    |
+| Cargando elementos             | "Cargando…"                                                  |
+| Sin elementos                  | "Inbox vacío. Escribe abajo para añadir tu primer elemento." |
 
 - Tras capturar un elemento, la vista hace scroll suave hasta el final.
 
@@ -188,23 +190,25 @@ La barra de captura está al pie de cada nota. Todo lo capturado se añade **al 
 - Editor TipTap con placeholder "Escribe una nota, pega un enlace o suelta un archivo…".
 - Barra de formato: negrita, cursiva, subrayado, tachado, código en línea, encabezado (H2), lista con viñetas, lista numerada, cita y bloque de código. El botón activo se resalta. Pulsar un botón de formato no quita el foco del editor.
 - También acepta atajos de teclado y sintaxis Markdown de StarterKit (`**`, `#`, `-`, `>`, etc.).
+- Acepta **imágenes** dentro del texto (ver 5.5): se pueden escribir párrafos arriba y abajo de cada imagen y todo se envía como **un solo elemento** de texto. En el composer las imágenes se ven más pequeñas (alto máx. 160 px).
 
 ### 5.2 Enviar
 
-| Tecla                                  | Comportamiento                                                     |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| `Enter`                                | Envía, excepto dentro de una lista o bloque de código (ahí crea línea/ítem nuevo) |
-| `Shift+Enter` / `Alt+Enter`            | Salto de línea, no envía                                           |
-| `Ctrl+Enter` / `Cmd+Enter`             | Envía siempre, incluso dentro de listas o código                   |
-| Botón ↑                                | Envía y devuelve el foco al editor                                 |
-| `Enter` durante composición IME        | No envía                                                           |
+| Tecla                           | Comportamiento                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| `Enter`                         | Envía, excepto dentro de una lista o bloque de código (ahí crea línea/ítem nuevo) |
+| `Shift+Enter` / `Alt+Enter`     | Salto de línea, no envía                                                          |
+| `Ctrl+Enter` / `Cmd+Enter`      | Envía siempre, incluso dentro de listas o código                                  |
+| Botón ↑                         | Envía y devuelve el foco al editor                                                |
+| `Enter` durante composición IME | No envía                                                                          |
 
-- Si el texto está vacío (o solo espacios), no se envía nada y el botón ↑ está deshabilitado.
+- Si no hay texto (o solo espacios) ni imágenes, no se envía nada y el botón ↑ está deshabilitado. Un contenido con solo una imagen sí se envía.
+- Mientras se sube una imagen, el botón ↑ muestra un indicador de carga y no se puede enviar (tampoco con `Enter`).
 - Tras enviar, el editor se vacía.
 
 ### 5.3 Detección de enlaces
 
-- Si el texto enviado es **únicamente** una URL `http(s)` (sin espacios), se crea un elemento **Enlace**, no un texto. El formato del editor se descarta.
+- Si el texto enviado es **únicamente** una URL `http(s)` (sin espacios) y no hay imágenes, se crea un elemento **Enlace**, no un texto. El formato del editor se descarta.
 - En cualquier otro caso se crea un elemento **Texto** con el documento enriquecido y su texto plano recortado.
 
 ### 5.4 Botones de elementos vacíos
@@ -216,7 +220,7 @@ La barra de captura está al pie de cada nota. Todo lo capturado se añade **al 
 
 ### 5.5 Archivos
 
-Tres formas de adjuntar, todas aceptan varios archivos a la vez (un elemento por archivo):
+Tres formas de adjuntar, todas aceptan varios archivos a la vez:
 
 - Botón **Archivo** (selector del sistema; se puede volver a elegir el mismo archivo).
 - **Arrastrar y soltar** sobre la barra de captura (aparece un borde de acento mientras se arrastra).
@@ -224,10 +228,11 @@ Tres formas de adjuntar, todas aceptan varios archivos a la vez (un elemento por
 
 Cada archivo se sube al storage de Convex y luego:
 
+- `image/*` → se inserta **dentro del editor**, en la posición del cursor, sin crear un elemento todavía. Se envía junto al texto (ver 5.1).
 - `audio/*` → elemento **Audio** con duración 0 y sin transcripción.
-- Cualquier otro tipo → elemento **Multimedia** (nombre, tipo MIME, tamaño, pie vacío).
+- Cualquier otro tipo (vídeo, documentos…) → elemento **Multimedia** propio (nombre, tipo MIME, tamaño, pie vacío).
 - Sin tipo MIME → se trata como `application/octet-stream`.
-- Si la subida falla, no se crea el elemento (el error no se muestra en la UI).
+- Si la subida falla, no se crea el elemento ni se inserta la imagen (el error no se muestra en la UI).
 
 ### 5.6 Grabar nota de voz
 
@@ -244,17 +249,20 @@ Cada tipo tiene una vista/editor propio (`packages/elements/src/kinds`). Todos g
 ### 6.1 Texto
 
 - Editor TipTap en línea, mismo formato que la captura (sin barra de herramientas visible; usa atajos y Markdown).
+- Puede contener **imágenes** con texto arriba o abajo. Pegar o soltar una imagen dentro de un texto existente la sube y la inserta en el cursor.
+- Las imágenes se ven igual en todos los elementos: **centradas**, alto máx. 320 px y nunca más anchas que el elemento. Al hacer clic (o `Enter` con el foco en ella) se abre un visor con la imagen a **tamaño real** (con scroll si no cabe); se cierra con `Escape`, el botón ✕ o clic fuera.
+- El documento guarda solo el id de storage de cada imagen; el servidor devuelve sus URLs en `fileUrls`.
 - Guarda con debounce de 500 ms.
 - Respeta cambios remotos cuando no tiene el foco (ver 2.2).
 
 ### 6.2 Multimedia
 
-| Tipo MIME  | Vista                                             |
-| ---------- | ------------------------------------------------- |
-| `image/*`  | Imagen (alto máx. 384 px); texto alternativo = pie o nombre de archivo |
-| `video/*`  | Reproductor de vídeo con controles                |
-| Otro       | Enlace de descarga con el nombre del archivo      |
-| Sin URL todavía | Bloque gris animado (cargando)               |
+| Tipo MIME       | Vista                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `image/*`       | Formato anterior: igual que las imágenes del texto (centrada, alto máx. 320 px, visor a tamaño real). Las imágenes nuevas van dentro de un **Texto**; la migración `migrations:mediaImagesToText` convierte las antiguas |
+| `video/*`       | Reproductor de vídeo con controles                                                                                                                                                                                       |
+| Otro            | Enlace de descarga con el nombre del archivo                                                                                                                                                                             |
+| Sin URL todavía | Bloque gris animado (cargando)                                                                                                                                                                                           |
 
 ### 6.3 Dibujo
 
@@ -305,14 +313,15 @@ Un elemento se muestra en dos variantes:
 
 ### 7.1 Menú ⋮
 
-| Opción               | Dónde           | Comportamiento                                       |
-| -------------------- | --------------- | ---------------------------------------------------- |
-| Añadir etiqueta      | Solo en notas   | Muestra un campo de etiqueta en el pie y lo enfoca   |
-| Marcar como tarea / Quitar tarea | Ambas | Alterna la tarea (nueva tarea = pendiente)        |
-| Archivar             | Ambas           | Pasa a `archived`                                    |
-| Eliminar             | Ambas (en rojo) | Borra definitivamente, **sin confirmación**          |
+| Opción                           | Dónde           | Comportamiento                                                                                                                                   |
+| -------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Expandir                         | Ambas           | Abre el elemento en grande en un diálogo, editable (el dibujo gana alto). Se cierra con `Escape`, ✕ o clic fuera y guarda lo pendiente al cerrar |
+| Añadir etiqueta                  | Solo en notas   | Muestra un campo de etiqueta en el pie y lo enfoca                                                                                               |
+| Marcar como tarea / Quitar tarea | Ambas           | Alterna la tarea (nueva tarea = pendiente)                                                                                                       |
+| Archivar                         | Ambas           | Pasa a `archived`                                                                                                                                |
+| Eliminar                         | Ambas (en rojo) | Borra definitivamente, **sin confirmación**                                                                                                      |
 
-- El menú se abre hacia arriba si quedan menos de 200 px por debajo.
+- El menú se abre hacia arriba si quedan menos de 220 px por debajo **dentro de la lista con scroll** (no de la ventana) y hay más espacio arriba, para que el composer no lo tape.
 - Se cierra al elegir una opción, al hacer clic fuera o con `Escape` (el foco vuelve al botón ⋮).
 
 ### 7.2 Etiquetas
@@ -338,7 +347,7 @@ Un elemento se muestra en dos variantes:
 
 ### 7.5 Eliminar
 
-- Borra el elemento, sus relaciones con etiquetas y su archivo subido (si es multimedia o audio).
+- Borra el elemento, sus relaciones con etiquetas y sus archivos subidos (multimedia, audio o las imágenes incrustadas en un texto).
 - Desaparece al instante de todas las vistas.
 
 ---
@@ -398,15 +407,15 @@ Las tres usan la variante `card` (sección 7) y no permiten reordenar.
 
 Qué se indexa por tipo:
 
-| Tipo        | Texto buscable                                   |
-| ----------- | ------------------------------------------------ |
-| Texto       | Texto plano                                      |
-| Enlace      | Título, descripción, sitio y URL                 |
-| Tareas      | Texto de cada ítem                               |
-| Tabla       | Nombres de columnas y contenido de celdas        |
-| Multimedia  | Nombre de archivo y pie                          |
-| Audio       | Transcripción (hoy siempre vacía)                |
-| Dibujo      | Nada                                             |
+| Tipo       | Texto buscable                            |
+| ---------- | ----------------------------------------- |
+| Texto      | Texto plano                               |
+| Enlace     | Título, descripción, sitio y URL          |
+| Tareas     | Texto de cada ítem                        |
+| Tabla      | Nombres de columnas y contenido de celdas |
+| Multimedia | Nombre de archivo y pie                   |
+| Audio      | Transcripción (hoy siempre vacía)         |
+| Dibujo     | Nada                                      |
 
 ---
 
@@ -414,12 +423,12 @@ Qué se indexa por tipo:
 
 Toda escritura de un elemento pasa por `withDerived` (`packages/backend/convex/lib/elements.ts`), que recalcula:
 
-| Campo        | Regla                                                                                   |
-| ------------ | --------------------------------------------------------------------------------------- |
-| `status`     | `archived` se mantiene; si no, `organized` con ≥ 1 etiqueta, `inbox` sin etiquetas      |
+| Campo        | Regla                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| `status`     | `archived` se mantiene; si no, `organized` con ≥ 1 etiqueta, `inbox` sin etiquetas          |
 | `pending`    | `false` si está archivado; `true` si es tarea no hecha o lista de tareas con ítems abiertos |
-| `searchText` | Texto según la tabla de 9.3                                                             |
-| `updatedAt`  | Ahora                                                                                   |
+| `searchText` | Texto según la tabla de 9.3                                                                 |
+| `updatedAt`  | Ahora                                                                                       |
 
 Otras invariantes:
 
@@ -452,6 +461,7 @@ Comportamiento actual que puede sorprender. Se lista para no confundirlo con un 
 - **La vista de etiqueta muestra elementos archivados** (la consulta `byTag` no los filtra, a diferencia de nota, pendientes y búsqueda).
 - **Eliminar un elemento no pide confirmación** (borrar una nota sí).
 - **Audios subidos como archivo** muestran "0 s" porque no se calcula su duración.
+- **Imágenes quitadas de un texto** siguen en el storage hasta que se borra el elemento (no se limpian al editar, para que deshacer funcione).
 - **Errores silenciosos:** fallos de subida o permiso de micrófono denegado no se muestran al usuario.
 - **Tablas y listas de tareas** guardan en cada pulsación (sin debounce), a diferencia de texto (500 ms) y dibujo (800 ms).
 - **Renombrar una nota** reordena la barra lateral en cada pulsación.

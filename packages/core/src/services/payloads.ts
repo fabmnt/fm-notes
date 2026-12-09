@@ -1,5 +1,6 @@
 import { createId } from "../models/common";
 import type { PayloadOf } from "../models/element";
+import { imageStorageIds } from "./rich-text";
 
 /** Payloads iniciales por tipo, usados al crear un elemento desde la barra de captura. */
 export const emptyPayload = {
@@ -50,11 +51,15 @@ export const payloadFromText = (raw: string): PayloadOf<"text"> | PayloadOf<"lin
   return URL_RE.test(value) ? emptyPayload.link(value) : emptyPayload.text(value);
 };
 
-/** Texto enriquecido (TipTap) → enlace si es únicamente una URL, texto enriquecido en otro caso. */
+/**
+ * Texto enriquecido (TipTap) → enlace si es únicamente una URL sin imágenes,
+ * texto enriquecido (con sus imágenes) en otro caso.
+ */
 export const payloadFromRichText = (
   doc: unknown,
   plain: string,
 ): PayloadOf<"text"> | PayloadOf<"link"> => {
   const value = plain.trim();
-  return URL_RE.test(value) ? emptyPayload.link(value) : { kind: "text", doc, plain: value };
+  const isOnlyUrl = URL_RE.test(value) && imageStorageIds(doc).length === 0;
+  return isOnlyUrl ? emptyPayload.link(value) : { kind: "text", doc, plain: value };
 };

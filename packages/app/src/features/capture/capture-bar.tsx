@@ -1,5 +1,5 @@
 import type { Id } from "@fm-notes/backend";
-import { elementRegistry, RichTextPrompt } from "@fm-notes/elements";
+import { elementRegistry, RichTextPrompt, type RichTextPromptHandle } from "@fm-notes/elements";
 import { Button, cn } from "@fm-notes/ui";
 import { Paperclip, Square } from "lucide-react";
 import { useRef, useState } from "react";
@@ -19,12 +19,14 @@ export function CaptureBar({ noteId, onCaptured }: CaptureBarProps) {
   const capture = useCapture(noteId);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const prompt = useRef<RichTextPromptHandle>(null);
   const recorder = useRecorder((blob, ms) => {
     void capture.audio(blob, ms);
     onCaptured?.();
   });
 
-  const handleFiles = (files: FileList) => {
+  /** Las imágenes quedan en el composer junto al texto; el resto se guarda como elemento propio. */
+  const handleOtherFiles = (files: File[]) => {
     for (const f of files) void capture.file(f);
     onCaptured?.();
   };
@@ -42,17 +44,20 @@ export function CaptureBar({ noteId, onCaptured }: CaptureBarProps) {
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => {
-        e.preventDefault();
         setDragging(false);
-        if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
+        // El editor ya atendió lo que se soltó encima de él.
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        prompt.current?.addFiles(e.dataTransfer.files);
       }}
     >
       <RichTextPrompt
+        ref={prompt}
         onSubmit={(doc, plain) => {
           void capture.richText(doc, plain);
           onCaptured?.();
         }}
-        onPasteFiles={handleFiles}
+        onOtherFiles={handleOtherFiles}
         footerLeft={
           <>
             {(["todo", "table", "drawing"] as const).map((kind) => {
@@ -102,7 +107,7 @@ export function CaptureBar({ noteId, onCaptured }: CaptureBarProps) {
         multiple
         hidden
         onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) handleFiles(e.target.files);
+          if (e.target.files) prompt.current?.addFiles(e.target.files);
           e.target.value = "";
         }}
       />

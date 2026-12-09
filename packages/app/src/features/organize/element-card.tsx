@@ -1,5 +1,5 @@
 import type { Doc, ElementView } from "@fm-notes/backend";
-import { getElementDefinition } from "@fm-notes/elements";
+import { flushDebouncedCalls, getElementDefinition } from "@fm-notes/elements";
 import { Card, Chip, cn } from "@fm-notes/ui";
 import {
   Archive,
@@ -7,6 +7,7 @@ import {
   CircleCheck,
   GripVertical,
   Hash,
+  Maximize2,
   MoreVertical,
   Trash2,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ExpandedElementDialog } from "./expanded-element-dialog";
 import { useElementActions } from "./use-element-actions";
 
 export interface DragHandleProps {
@@ -55,6 +57,9 @@ export function ElementCard({
   const [tagDraft, setTagDraft] = useState("");
   const [showTagInput, setShowTagInput] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  // Algunas vistas (dibujo) solo leen el contenido al montar: se remontan al cerrar el ampliado.
+  const [inlineViewKey, setInlineViewKey] = useState(0);
   const tagInputRef = useRef<HTMLInputElement>(null);
   const View = def.View as unknown as AnyView;
 
@@ -68,6 +73,22 @@ export function ElementCard({
     setShowTagInput(true);
     requestAnimationFrame(() => tagInputRef.current?.focus());
   };
+
+  const closeExpanded = () => {
+    // Guarda ya lo escrito en el ampliado: al desmontarse se descartaría lo pendiente.
+    flushDebouncedCalls();
+    setExpanded(false);
+    setInlineViewKey((k) => k + 1);
+  };
+
+  const expandedDialog = (
+    <ExpandedElementDialog
+      element={element}
+      open={expanded}
+      onClose={closeExpanded}
+      onChange={actions.updatePayload}
+    />
+  );
 
   const submitTag = () => {
     const v = tagDraft.trim();
@@ -114,7 +135,12 @@ export function ElementCard({
           {/* Contenido principal alineado a la columna central al ancho máximo */}
           <div className={cn("min-w-0 flex-1", isAnyDragging && "pointer-events-none select-none")}>
             <div className="w-full">
-              <View element={element} payload={element.payload} onChange={actions.updatePayload} />
+              <View
+                key={inlineViewKey}
+                element={element}
+                payload={element.payload}
+                onChange={actions.updatePayload}
+              />
             </div>
 
             {(hasMeta || showTagInput) && (
@@ -181,6 +207,7 @@ export function ElementCard({
               onOpenChange={setMenuOpen}
               isTask={Boolean(element.action)}
               onAddTag={openTagInput}
+              onExpand={() => setExpanded(true)}
               onToggleTask={actions.toggleTask}
               onArchive={actions.archive}
               onRemove={actions.remove}
@@ -191,6 +218,7 @@ export function ElementCard({
             />
           </div>
         </div>
+        {expandedDialog}
       </article>
     );
   }
@@ -225,6 +253,7 @@ export function ElementCard({
             open={menuOpen}
             onOpenChange={setMenuOpen}
             isTask={Boolean(element.action)}
+            onExpand={() => setExpanded(true)}
             onToggleTask={actions.toggleTask}
             onArchive={actions.archive}
             onRemove={actions.remove}
@@ -236,7 +265,12 @@ export function ElementCard({
         </div>
       </header>
 
-      <View element={element} payload={element.payload} onChange={actions.updatePayload} />
+      <View
+        key={inlineViewKey}
+        element={element}
+        payload={element.payload}
+        onChange={actions.updatePayload}
+      />
 
       <footer className="flex flex-wrap items-center gap-1.5">
         {elTags.map((t) => (
@@ -260,8 +294,20 @@ export function ElementCard({
           />
         </form>
       </footer>
+      {expandedDialog}
     </Card>
   );
+}
+
+/** Alto aproximado del menú desplegado (5 opciones y separador), con margen. */
+const MENU_MAX_HEIGHT_PX = 220;
+
+function scrollContainerOf(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+  }
+  return null;
 }
 
 interface ElementMenuProps {
@@ -269,6 +315,7 @@ interface ElementMenuProps {
   onOpenChange: (open: boolean) => void;
   isTask: boolean;
   onAddTag?: () => void;
+  onExpand: () => void;
   onToggleTask: () => void;
   onArchive: () => void;
   onRemove: () => void;
@@ -280,6 +327,7 @@ function ElementMenu({
   onOpenChange,
   isTask,
   onAddTag,
+  onExpand,
   onToggleTask,
   onArchive,
   onRemove,
@@ -313,7 +361,11 @@ function ElementMenu({
   const toggleMenu = () => {
     if (!open && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
-      setOpenUpward(window.innerHeight - rect.bottom < 200);
+      // El menú vive dentro de la lista con scroll: lo que recorta es su borde, no el de la ventana.
+      const boundary = scrollContainerOf(triggerRef.current)?.getBoundingClientRect();
+      const spaceBelow = (boundary?.bottom ?? window.innerHeight) - rect.bottom;
+      const spaceAbove = rect.top - (boundary?.top ?? 0);
+      setOpenUpward(spaceBelow < MENU_MAX_HEIGHT_PX && spaceAbove > spaceBelow);
     }
     onOpenChange(!open);
   };
@@ -350,6 +402,11 @@ function ElementMenu({
             openUpward ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >
+          <MenuItem
+            icon={<Maximize2 className="size-3.5 text-ink-muted" />}
+            label="Expandir"
+            onClick={() => runAction(onExpand)}
+          />
           {onAddTag && (
             <MenuItem
               icon={<Hash className="size-3.5 text-ink-muted" />}

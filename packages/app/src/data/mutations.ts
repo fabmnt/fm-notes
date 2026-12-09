@@ -144,6 +144,7 @@ export const useCreateElement = () =>
       searchText: searchableText(typedPayload),
       updatedAt: now,
       fileUrl: null,
+      fileUrls: {},
     };
     if (list !== undefined) {
       store.setQuery(api.elements.byNote, { noteId }, [...list, optimistic]);

@@ -13,6 +13,7 @@ import type * as files from "../files.js";
 import type * as lib_elements from "../lib/elements.js";
 import type * as lib_unfurl from "../lib/unfurl.js";
 import type * as links from "../links.js";
+import type * as migrations from "../migrations.js";
 import type * as notes from "../notes.js";
 import type * as tags from "../tags.js";
 
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   "lib/elements": typeof lib_elements;
   "lib/unfurl": typeof lib_unfurl;
   links: typeof links;
+  migrations: typeof migrations;
   notes: typeof notes;
   tags: typeof tags;
 }>;

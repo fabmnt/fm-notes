@@ -1,3 +1,4 @@
+import { hasRichContent } from "@fm-notes/core";
 import { cn } from "@fm-notes/ui";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -9,51 +10,89 @@ import {
   Italic,
   List,
   ListOrdered,
+  LoaderCircle,
   Quote,
   Strikethrough,
   Terminal,
   Underline,
 } from "lucide-react";
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from "react";
+import { useElementsHost } from "./context";
+import { ImageNode, insertImageFiles, splitImageFiles } from "./images/image-node";
+
+/** Acciones que el contenedor del composer puede disparar (botón de adjuntar, zona de soltar). */
+export interface RichTextPromptHandle {
+  /** Las imágenes se suben y se insertan en el texto; el resto va a `onOtherFiles`. */
+  addFiles: (files: Iterable<File>) => void;
+}
 
 export interface RichTextPromptProps {
   placeholder?: string;
   onSubmit: (doc: unknown, plain: string) => void;
-  onPasteFiles?: (files: FileList) => void;
+  /** Archivos que no son imágenes (video, audio, documentos): cada uno se guarda aparte. */
+  onOtherFiles?: (files: File[]) => void;
   footerLeft?: ReactNode;
+  ref?: Ref<RichTextPromptHandle>;
 }
 
 /**
- * Composer estilo chat con texto enriquecido (TipTap + StarterKit).
+ * Composer estilo chat con texto enriquecido (TipTap + StarterKit) e imágenes incrustadas.
  * Soporta barra de formato, atajos de teclado y sintaxis Markdown.
  */
 export function RichTextPrompt({
   placeholder = "Escribe una nota, pega un enlace o suelta un archivo…",
   onSubmit,
-  onPasteFiles,
+  onOtherFiles,
   footerLeft,
+  ref,
 }: RichTextPromptProps) {
+  const { uploadFile } = useElementsHost();
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
-  const onPasteFilesRef = useRef(onPasteFiles);
-  onPasteFilesRef.current = onPasteFiles;
+  const onOtherFilesRef = useRef(onOtherFiles);
+  onOtherFilesRef.current = onOtherFiles;
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  const [uploads, setUploads] = useState(0);
+  const uploadsRef = useRef(0);
+  uploadsRef.current = uploads;
+
+  /** Devuelve `true` si había archivos que atender. */
+  const addFiles = (files: Iterable<File>) => {
+    const { images, others } = splitImageFiles(files);
+    if (others.length > 0) onOtherFilesRef.current?.(others);
+    const current = editorRef.current;
+    if (images.length > 0 && current) {
+      setUploads((n) => n + 1);
+      insertImageFiles(current, images, uploadFile)
+        .catch((err: unknown) => console.error("No se pudo subir la imagen", err))
+        .finally(() => setUploads((n) => n - 1));
+    }
+    return images.length + others.length > 0;
+  };
+  const addFilesRef = useRef(addFiles);
+  addFilesRef.current = addFiles;
+  useImperativeHandle(ref, () => ({ addFiles: (files) => void addFilesRef.current(files) }), []);
+
+  /** Envía el contenido si hay texto o imágenes y no queda ninguna imagen subiéndose. */
+  const submitFrom = (current: NonNullable<ReturnType<typeof useEditor>>, refocus: boolean) => {
+    const plain = current.getText().trim();
+    const doc = current.getJSON();
+    if (uploadsRef.current > 0 || !hasRichContent(doc, plain)) return;
+    current.commands.clearContent(true);
+    if (refocus) current.commands.focus();
+    onSubmitRef.current(doc, plain);
+  };
 
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: [StarterKit, ImageNode],
     content: "",
     editorProps: {
       attributes: {
         class:
-          "prose prose-sm dark:prose-invert max-w-none min-h-32 max-h-64 overflow-y-auto px-3 py-2 text-sm outline-none [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
+          "prose prose-sm dark:prose-invert max-w-none min-h-32 max-h-64 overflow-y-auto px-3 py-2 text-sm outline-none [&_img]:max-h-40 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
       },
-      handlePaste: (_view, event) => {
-        const files = event.clipboardData?.files;
-        if (!files || files.length === 0) return false;
-        event.preventDefault();
-        onPasteFilesRef.current?.(files);
-        return true;
-      },
+      handlePaste: (_view, event) => addFilesRef.current(event.clipboardData?.files ?? []),
+      handleDrop: (_view, event) => addFilesRef.current(event.dataTransfer?.files ?? []),
       handleKeyDown: (_view, event) => {
         if (event.isComposing || event.key !== "Enter") return false;
         const current = editorRef.current;
@@ -71,11 +110,7 @@ export function RichTextPrompt({
           }
         }
         event.preventDefault();
-        const plain = current.getText().trim();
-        if (!plain) return true;
-        const doc = current.getJSON();
-        current.commands.clearContent(true);
-        onSubmitRef.current(doc, plain);
+        submitFrom(current, false);
         return true;
       },
     },
@@ -85,7 +120,7 @@ export function RichTextPrompt({
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
-      isEmpty: !e || e.getText().trim().length === 0,
+      isEmpty: !e || !hasRichContent(e.getJSON(), e.getText()),
       bold: e?.isActive("bold") ?? false,
       italic: e?.isActive("italic") ?? false,
       underline: e?.isActive("underline") ?? false,
@@ -99,17 +134,13 @@ export function RichTextPrompt({
     }),
   });
 
-  const submit = useCallback(() => {
-    if (!editor) return;
-    const plain = editor.getText().trim();
-    if (!plain) return;
-    const doc = editor.getJSON();
-    editor.commands.clearContent(true);
-    editor.commands.focus();
-    onSubmitRef.current(doc, plain);
-  }, [editor]);
+  const submit = () => {
+    if (editor) submitFrom(editor, true);
+  };
 
   const isEmpty = state?.isEmpty ?? true;
+  const uploading = uploads > 0;
+  const cannotSubmit = isEmpty || uploading;
 
   return (
     <div className="flex flex-col">
@@ -203,18 +234,22 @@ export function RichTextPrompt({
         <div className="flex flex-wrap items-center gap-1">{footerLeft}</div>
         <button
           type="button"
-          disabled={isEmpty}
+          disabled={cannotSubmit}
           onClick={submit}
           aria-label="Añadir nota"
-          title="Añadir (Enter)"
+          title={uploading ? "Subiendo imagen…" : "Añadir (Enter)"}
           className={cn(
             "inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition",
-            isEmpty
+            cannotSubmit
               ? "cursor-not-allowed bg-surface text-ink-muted/50"
               : "bg-accent text-white shadow-xs hover:opacity-90",
           )}
         >
-          <ArrowUp className="size-4" />
+          {uploading ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <ArrowUp className="size-4" />
+          )}
         </button>
       </div>
     </div>

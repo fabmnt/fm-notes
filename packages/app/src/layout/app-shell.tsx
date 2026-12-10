@@ -1,16 +1,19 @@
 import { cn } from "@fm-notes/ui";
 import { CheckSquare, Menu, PlusCircle, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import { useCreateNote } from "../data/mutations";
 import { SearchDialog } from "../features/search/search-dialog";
 import { UpdateNotice } from "../features/updates/update-notice";
 import { Sidebar } from "./sidebar";
+import { ViewErrorBoundary } from "./view-error-boundary";
 
 export function AppShell() {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isNote = useMatch("/notes/:noteId") !== null;
   const createNote = useCreateNote();
   const closeNav = () => setIsNavOpen(false);
 
@@ -48,9 +51,16 @@ export function AppShell() {
           onClick={closeNav}
         />
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="min-h-0 flex-1 overflow-y-auto">
-          <Outlet />
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <main
+          className={cn(
+            "min-h-0 flex-1",
+            isNote ? "overflow-hidden" : "overflow-y-auto [scrollbar-gutter:stable_both-edges]",
+          )}
+        >
+          <ViewErrorBoundary key={location.key}>
+            <Outlet />
+          </ViewErrorBoundary>
         </main>
         <UpdateNotice />
         <nav

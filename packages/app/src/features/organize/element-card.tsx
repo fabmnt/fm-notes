@@ -158,8 +158,8 @@ export function ElementCard({
       >
         <div className="flex items-start gap-2">
           {/* Asidero de arrastre: en escritorio flota en el margen izquierdo sin desplazar el contenido */}
-          {dragHandleProps && (
-            <div className="flex shrink-0 justify-center pt-0.5 md:absolute md:top-3 md:-left-8 md:w-7 md:pt-0">
+          <div className="flex w-6 shrink-0 justify-center pt-0.5 md:absolute md:top-3 md:-left-8 md:w-7 md:pt-0">
+            {dragHandleProps && (
               <button
                 type="button"
                 aria-label="Reordenar elemento"
@@ -174,8 +174,8 @@ export function ElementCard({
               >
                 <GripVertical className="size-4" />
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Contenido principal alineado con el título y el composer */}
           <div className={cn("min-w-0 flex-1", isAnyDragging && "pointer-events-none select-none")}>

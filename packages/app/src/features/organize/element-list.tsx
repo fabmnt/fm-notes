@@ -45,7 +45,7 @@ export function ElementList({
   noteTitles?: ReadonlyMap<Id<"notes">, string>;
   onOpenNote?: (noteId: Id<"notes">) => void;
 }) {
-  const tags = useQuery(api.tags.list) ?? [];
+  const tags = useQuery(api.tags.list);
   const reorderElement = useReorderElement();
   const listRef = useRef<HTMLDivElement>(null);
   const elementsRef = useRef(elements);
@@ -236,7 +236,13 @@ export function ElementList({
     [commitReorder, reorderable],
   );
 
-  if (!elements) return <p className="py-12 text-center text-sm text-ink-muted">Cargando…</p>;
+  if (!elements || (!tags && elements.some((element) => element.tagIds.length > 0))) {
+    return (
+      <p role="status" className="py-12 text-center text-sm text-ink-muted">
+        Cargando…
+      </p>
+    );
+  }
   if (elements.length === 0)
     return <p className="py-12 text-center text-sm text-ink-muted">{empty}</p>;
 
@@ -260,7 +266,7 @@ export function ElementList({
             )}
             <ElementCard
               element={el}
-              tags={tags}
+              tags={tags ?? []}
               variant={variant}
               noteTitle={noteTitles?.get(el.noteId)}
               onOpenNote={onOpenNote}

@@ -46,9 +46,33 @@ jobs:
           IFS=. read -r major minor patch <<< "${latest#v}"
           echo "tag=v${major:-0}.${minor:-0}.$(( ${patch:-0} + 1 ))" >> "$GITHUB_OUTPUT"
 
+  backend:
+    name: Check production backend
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-latest
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Require backend metadata access
+        if: env.CONVEX_DEPLOY_KEY == ''
+        run: |
+          echo "::error::Set the CONVEX_DEPLOY_KEY repository secret for the production deployment. This job only reads function metadata."
+          exit 1
+      - name: Check client functions exist in production
+        run: node scripts/check-backend.mjs
+
   build:
     name: Build (${{ matrix.os }})
-    needs: version
+    needs: [version, backend]
     if: needs.version.outputs.tag != ''
     runs-on: ${{ matrix.os }}
     strategy:

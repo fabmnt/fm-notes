@@ -24,24 +24,25 @@ function LinkView({ payload }: ElementViewProps<"link">) {
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-            {payload.faviconUrl && (
+            {payload.faviconUrl ? (
               <img
                 src={payload.faviconUrl}
                 alt=""
-                className="size-3.5"
+                className="size-3.5 shrink-0"
                 // Many sites have no /favicon.ico; hide the broken image instead of showing it.
                 onError={(e) => {
-                  e.currentTarget.hidden = true;
+                  e.currentTarget.style.visibility = "hidden";
                 }}
               />
+            ) : (
+              <Globe className="size-3.5 shrink-0" />
             )}
             <span className="truncate">{payload.siteName ?? new URL(payload.url).hostname}</span>
           </div>
           <p className="truncate font-medium">{payload.title ?? payload.url}</p>
-          {!payload.fetchedAt && <p className="text-xs text-ink-muted">Cargando vista previa…</p>}
-          {payload.description && (
-            <p className="line-clamp-2 text-sm text-ink-muted">{payload.description}</p>
-          )}
+          <p className="line-clamp-2 min-h-10 text-sm text-ink-muted">
+            {payload.description || (!payload.fetchedAt && "Cargando vista previa…")}
+          </p>
           <div className="mt-1 flex gap-3 text-xs">
             <button
               type="button"

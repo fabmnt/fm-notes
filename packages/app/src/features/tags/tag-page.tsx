@@ -8,13 +8,15 @@ export function TagPage() {
   const tags = useQuery(api.tags.list);
   const elements = useQuery(api.elements.byTag, { tagId });
   const tag = tags?.find((t) => t._id === tagId);
-  if (!tag) return null;
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <h1 className="text-2xl font-semibold" style={{ color: tag.color }}>
-        #{tag.name}
+      <h1 className="text-2xl font-semibold" style={{ color: tag?.color }}>
+        {tag ? `#${tag.name}` : "Etiqueta"}
       </h1>
-      <ElementList elements={elements} empty="Nada con esta etiqueta todavía." />
+      <ElementList
+        elements={tags && (tag ? elements : [])}
+        empty={tag ? "Nada con esta etiqueta todavía." : "Esta etiqueta ya no existe."}
+      />
     </div>
   );
 }

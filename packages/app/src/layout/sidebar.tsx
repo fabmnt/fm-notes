@@ -20,6 +20,7 @@ import { NavLink, useLocation, useNavigate } from "react-router";
 import { isOptimisticId, useCreateNote, useRemoveNote } from "../data/mutations";
 import { VersionStatus } from "../features/updates/version-status";
 import { type ThemePreference, useTheme } from "../providers/theme";
+import { ViewErrorBoundary } from "./view-error-boundary";
 
 interface SidebarProps {
   /** Only used below the `md` breakpoint, where the sidebar is an overlay drawer. */
@@ -29,9 +30,26 @@ interface SidebarProps {
 }
 
 export function Sidebar({ isOpen, onNavigate, onOpenSearch }: SidebarProps) {
+  const location = useLocation();
+  return (
+    <aside
+      className={cn(
+        "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-surface-muted p-3 transition-transform",
+        "md:static md:translate-x-0",
+        isOpen ? "translate-x-0" : "-translate-x-full",
+      )}
+    >
+      <ViewErrorBoundary key={location.key} onClose={isOpen ? onNavigate : undefined}>
+        <SidebarContent onNavigate={onNavigate} onOpenSearch={onOpenSearch} />
+      </ViewErrorBoundary>
+    </aside>
+  );
+}
+
+function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen">) {
   const navigate = useNavigate();
   const location = useLocation();
-  const notes = useQuery(api.notes.list) ?? [];
+  const notes = useQuery(api.notes.list);
   const tags = useQuery(api.tags.list) ?? [];
   const createNote = useCreateNote();
   const removeNote = useRemoveNote();
@@ -46,20 +64,14 @@ export function Sidebar({ isOpen, onNavigate, onOpenSearch }: SidebarProps) {
   const handleDeleteNote = (id: Id<"notes">) => {
     setConfirmDeleteId(null);
     if (location.pathname === `/notes/${id}`) {
-      const next = notes.find((n) => n._id !== id && !isOptimisticId(n._id));
+      const next = notes?.find((n) => n._id !== id && !isOptimisticId(n._id));
       navigate(next ? `/notes/${next._id}` : "/");
     }
     void removeNote({ id });
   };
 
   return (
-    <aside
-      className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-surface-muted p-3 transition-transform",
-        "md:static md:translate-x-0",
-        isOpen ? "translate-x-0" : "-translate-x-full",
-      )}
-    >
+    <>
       <div className="flex items-center justify-between px-1 md:hidden">
         <span className="font-semibold">FM Notes</span>
         <button
@@ -96,89 +108,93 @@ export function Sidebar({ isOpen, onNavigate, onOpenSearch }: SidebarProps) {
         </Item>
       </div>
 
-      <Section title="Notas">
-        {notes.map((n) => {
-          const confirming = confirmDeleteId === n._id;
-          const optimistic = isOptimisticId(n._id);
-          return (
-            <div key={n._id} className="group relative flex items-center">
-              <NavLink
-                to={`/notes/${n._id}`}
-                onClick={() => {
-                  setConfirmDeleteId(null);
-                  onNavigate();
-                }}
-                className={({ isActive }) =>
-                  cn(
-                    "flex min-w-0 flex-1 items-center gap-2 truncate rounded-lg px-2 py-1.5 pr-8 text-sm hover:bg-surface",
-                    isActive && "bg-surface font-medium",
-                    confirming && "pr-14",
-                  )
-                }
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto [scrollbar-gutter:stable]">
+        <Section title="Notas">
+          {notes?.map((n) => {
+            const confirming = confirmDeleteId === n._id;
+            const optimistic = isOptimisticId(n._id);
+            return (
+              <div key={n._id} className="group relative flex items-center">
+                <NavLink
+                  to={`/notes/${n._id}`}
+                  onClick={() => {
+                    setConfirmDeleteId(null);
+                    onNavigate();
+                  }}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex min-w-0 flex-1 items-center gap-2 truncate rounded-lg px-2 py-1.5 pr-8 text-sm hover:bg-surface",
+                      isActive && "bg-surface font-medium",
+                      confirming && "pr-14",
+                    )
+                  }
+                >
+                  <FileText className="size-4 shrink-0" />
+                  <span className="truncate">{n.title || "Sin título"}</span>
+                </NavLink>
+                {!optimistic &&
+                  (confirming ? (
+                    <div className="absolute right-1 flex items-center gap-0.5 rounded-md bg-surface px-1 py-0.5 shadow-xs ring-1 ring-border">
+                      <button
+                        type="button"
+                        aria-label="Confirmar eliminación"
+                        title="Confirmar eliminación"
+                        onClick={() => handleDeleteNote(n._id)}
+                        className="rounded p-1 text-red-500 transition hover:bg-red-500/10"
+                      >
+                        <Check className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Cancelar"
+                        title="Cancelar"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded p-1 text-ink-muted transition hover:bg-surface-muted"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Eliminar nota ${n.title || "Sin título"}`}
+                      title="Eliminar nota"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setConfirmDeleteId(n._id);
+                      }}
+                      className="absolute right-1 rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-red-500 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  ))}
+              </div>
+            );
+          })}
+        </Section>
+
+        {notes && (
+          <Section title="Etiquetas">
+            {tags.map((t) => (
+              <Item
+                key={t._id}
+                to={`/tags/${t._id}`}
+                onClick={onNavigate}
+                icon={<Hash className="size-4 shrink-0" style={{ color: t.color }} />}
               >
-                <FileText className="size-4 shrink-0" />
-                <span className="truncate">{n.title || "Sin título"}</span>
-              </NavLink>
-              {!optimistic &&
-                (confirming ? (
-                  <div className="absolute right-1 flex items-center gap-0.5 rounded-md bg-surface px-1 py-0.5 shadow-xs ring-1 ring-border">
-                    <button
-                      type="button"
-                      aria-label="Confirmar eliminación"
-                      title="Confirmar eliminación"
-                      onClick={() => handleDeleteNote(n._id)}
-                      className="rounded p-1 text-red-500 transition hover:bg-red-500/10"
-                    >
-                      <Check className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Cancelar"
-                      title="Cancelar"
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="rounded p-1 text-ink-muted transition hover:bg-surface-muted"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Eliminar nota ${n.title || "Sin título"}`}
-                    title="Eliminar nota"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setConfirmDeleteId(n._id);
-                    }}
-                    className="absolute right-1 rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-red-500 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                ))}
-            </div>
-          );
-        })}
-      </Section>
+                {t.name}
+              </Item>
+            ))}
+          </Section>
+        )}
+      </div>
 
-      <Section title="Etiquetas">
-        {tags.map((t) => (
-          <Item
-            key={t._id}
-            to={`/tags/${t._id}`}
-            onClick={onNavigate}
-            icon={<Hash className="size-4 shrink-0" style={{ color: t.color }} />}
-          >
-            {t.name}
-          </Item>
-        ))}
-      </Section>
-
-      <div className="mt-auto space-y-3 border-t border-border pt-3">
+      <div className="shrink-0 space-y-3 border-t border-border pt-3">
         <ThemeSwitcher />
         <VersionStatus />
       </div>
-    </aside>
+    </>
   );
 }
 

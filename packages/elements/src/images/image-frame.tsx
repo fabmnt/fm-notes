@@ -15,34 +15,32 @@ interface ImageFrameProps {
 export function ImageFrame({ src, alt, selected = false }: ImageFrameProps) {
   const [open, setOpen] = useState(false);
 
-  if (!src) {
-    return (
-      <div className="flex justify-center">
-        <div className="h-48 w-full max-w-md animate-pulse rounded-lg bg-surface-muted" />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex justify-center">
-      <button
-        type="button"
-        title="Ver a tamaño real"
-        aria-label={alt ? `Ver imagen a tamaño real: ${alt}` : "Ver imagen a tamaño real"}
-        onClick={() => setOpen(true)}
-        className={cn(
-          "cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-          selected && "ring-2 ring-accent/60 ring-offset-2 ring-offset-surface",
-        )}
-      >
-        <img
-          src={src}
-          alt={alt}
-          draggable={false}
-          className="block max-h-80 w-auto max-w-full rounded-lg object-contain"
-        />
-      </button>
-      <ImageLightbox open={open} src={src} alt={alt} onClose={() => setOpen(false)} />
+    <div className="relative aspect-video max-h-[var(--fm-image-max-height,20rem)] w-full">
+      {src ? (
+        <>
+          <button
+            type="button"
+            title="Ver a tamaño real"
+            aria-label={alt ? `Ver imagen a tamaño real: ${alt}` : "Ver imagen a tamaño real"}
+            onClick={() => setOpen(true)}
+            className={cn(
+              "absolute inset-0 cursor-zoom-in rounded-lg bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              selected && "ring-2 ring-accent/60 ring-offset-2 ring-offset-surface",
+            )}
+          >
+            <img
+              src={src}
+              alt={alt}
+              draggable={false}
+              className="block size-full rounded-lg object-scale-down"
+            />
+          </button>
+          <ImageLightbox open={open} src={src} alt={alt} onClose={() => setOpen(false)} />
+        </>
+      ) : (
+        <div className="absolute inset-0 animate-pulse rounded-lg bg-surface-muted" />
+      )}
     </div>
   );
 }

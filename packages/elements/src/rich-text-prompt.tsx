@@ -124,7 +124,7 @@ export function RichTextPrompt({
       <RichTextToolbar editor={editor} className="border-b border-border/60 px-2 py-0.5" />
 
       {/* Área de edición con placeholder superpuesto */}
-      <div className="relative">
+      <div className="relative min-h-10 [--fm-image-max-height:10rem]">
         {isEmpty && (
           <span className="pointer-events-none absolute top-1.5 left-3 select-none text-sm text-ink-muted">
             {placeholder}

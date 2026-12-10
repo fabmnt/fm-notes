@@ -32,6 +32,14 @@ Sin cuenta de Convex puedes usar un despliegue local: `CONVEX_AGENT_MODE=anonymo
 
 La URL de Convex se lee de `packages/backend/.env.local` (`CONVEX_URL`) en tiempo de build; para producción pasa `VITE_CONVEX_URL` con la URL del despliegue de producción.
 
+Antes de publicar un cliente que use funciones nuevas, despliega primero el backend con
+`pnpm --filter @fm-notes/backend deploy`. La publicación de escritorio comprueba que todas las
+funciones usadas por el cliente existen en el backend de producción y que su URL coincide con
+`VITE_CONVEX_URL`. Requiere el secreto de Actions `CONVEX_DEPLOY_KEY` del despliegue de producción;
+la comprobación solo lee metadatos y no despliega ni modifica datos. También se puede ejecutar
+localmente con `VITE_CONVEX_URL=<url-de-producción> node scripts/check-backend.mjs` usando la sesión
+de Convex existente.
+
 ## Estructura
 
 ```

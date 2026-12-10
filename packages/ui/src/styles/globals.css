@@ -95,13 +95,3 @@
 .fm-richtext > .node-image:last-child [data-node-view-wrapper] {
   margin-bottom: 0;
 }
-
-.fm-richtext-element:not(:focus)
-  > p:not(:only-child):last-child:has(> br.ProseMirror-trailingBreak:only-child) {
-  display: none;
-}
-
-.fm-richtext-element:not(:focus)
-  > :has(+ p:not(:only-child):last-child > br.ProseMirror-trailingBreak:only-child) {
-  margin-bottom: 0;
-}

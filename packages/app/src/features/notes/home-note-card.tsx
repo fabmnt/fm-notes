@@ -1,17 +1,7 @@
 import type { Doc, Id, NoteHomeMeta } from "@fm-notes/backend";
 import { formatRelativeTime, getNoteState } from "@fm-notes/core";
 import { Card, Chip, cn } from "@fm-notes/ui";
-import {
-  Archive,
-  ArchiveRestore,
-  Check,
-  Circle,
-  CircleCheck,
-  Clock,
-  FileText,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Archive, ArchiveRestore, Check, Circle, CircleCheck, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import {
   isOptimisticId,
@@ -28,7 +18,7 @@ interface HomeNoteCardProps {
   onSelectTag: (tagId: Id<"tags">) => void;
 }
 
-/** Tarjeta de nota para el inicio con estado, etiquetas heredadas y acciones rápidas. */
+/** Tarjeta de nota para el inicio con icono de estado, etiquetas heredadas y acciones rápidas. */
 export function HomeNoteCard({ note, meta, tags, onOpenNote, onSelectTag }: HomeNoteCardProps) {
   const setNoteDone = useSetNoteDone();
   const setNoteArchived = useSetNoteArchived();
@@ -152,20 +142,6 @@ export function HomeNoteCard({ note, meta, tags, onOpenNote, onSelectTag }: Home
       </div>
 
       <footer className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5 text-xs text-ink-muted">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
-            isArchived
-              ? "border-border bg-surface-muted/70 text-ink-muted"
-              : isDone
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-          )}
-        >
-          <FileText className="size-3 shrink-0" />
-          <span>{isArchived ? "Archivada" : isDone ? "Finalizada" : "Pendiente"}</span>
-        </span>
-
         {noteTags.map((tag) => (
           <button
             key={tag._id}
@@ -178,9 +154,8 @@ export function HomeNoteCard({ note, meta, tags, onOpenNote, onSelectTag }: Home
           </button>
         ))}
 
-        <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-ink-muted">
-          <Clock className="size-3 shrink-0" />
-          <span>{formatRelativeTime(note._creationTime)}</span>
+        <span className="ml-auto text-[11px] text-ink-muted">
+          {formatRelativeTime(note._creationTime)}
         </span>
       </footer>
     </Card>

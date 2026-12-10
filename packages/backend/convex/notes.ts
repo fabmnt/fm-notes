@@ -33,7 +33,7 @@ export const homeMeta = query({
         .query("notes")
         .withIndex("by_archived_updated", (q) => q.eq("archived", false))
         .order("desc")
-        .take(200),
+        .collect(),
       ctx.db
         .query("notes")
         .withIndex("by_archived_updated", (q) => q.eq("archived", true))
@@ -43,21 +43,21 @@ export const homeMeta = query({
     const allNotes = [...activeNotes, ...archivedNotes];
     return Promise.all(
       allNotes.map(async (note) => {
-        const els = await ctx.db
-          .query("elements")
-          .withIndex("by_note_order", (q) => q.eq("noteId", note._id))
-          .take(500);
-        const relevant = note.archived ? els : els.filter((el) => el.status !== "archived");
         const tagSet = new Set<Id<"tags">>();
+        let elementCount = 0;
         let pendingCount = 0;
-        for (const el of relevant) {
+        for await (const el of ctx.db
+          .query("elements")
+          .withIndex("by_note_order", (q) => q.eq("noteId", note._id))) {
+          if (!note.archived && el.status === "archived") continue;
+          elementCount++;
           for (const tagId of el.tagIds) tagSet.add(tagId);
           if (el.pending) pendingCount++;
         }
         return {
           noteId: note._id,
           tagIds: [...tagSet],
-          elementCount: relevant.length,
+          elementCount,
           pendingCount,
         };
       }),

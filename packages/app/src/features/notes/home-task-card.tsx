@@ -1,18 +1,7 @@
 import type { Doc, ElementView, Id } from "@fm-notes/backend";
 import { formatRelativeTime } from "@fm-notes/core";
-import { getElementDefinition } from "@fm-notes/elements";
 import { Card, Chip, cn } from "@fm-notes/ui";
-import {
-  Archive,
-  ArchiveRestore,
-  Circle,
-  CircleCheck,
-  Clock,
-  FileText,
-  ListTodo,
-  Trash2,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { Archive, ArchiveRestore, Circle, CircleCheck, FileText, Trash2 } from "lucide-react";
 import {
   isOptimisticId,
   useArchiveElement,
@@ -68,7 +57,6 @@ export function HomeTaskCard({
   const unarchiveElement = useUnarchiveElement();
   const removeElement = useRemoveElement();
 
-  const def = getElementDefinition(element.payload.kind);
   const elTags = tags.filter((t) => element.tagIds.includes(t._id));
   const optimistic = isOptimisticId(element._id);
   const isArchived = element.status === "archived";
@@ -111,8 +99,6 @@ export function HomeTaskCard({
 
   if (element.payload.kind === "todo") {
     const items = element.payload.items;
-    const totalCount = items.length;
-    const doneCount = items.filter((item) => item.done).length;
     const pendingItems = items.filter((item) => !item.done);
     const displaySource = onlyPending || pendingItems.length > 0 ? pendingItems : items;
     const visibleItems = displaySource.slice(0, MAX_VISIBLE_TODO_ITEMS);
@@ -174,14 +160,6 @@ export function HomeTaskCard({
           noteTitle={noteTitle}
           onOpenNote={onOpenNote}
           onSelectTag={onSelectTag}
-          badge={
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-muted/70 px-1.5 py-0.5 text-xs text-ink-muted">
-              <ListTodo className="size-3 shrink-0" />
-              <span>
-                {doneCount}/{totalCount} completadas
-              </span>
-            </span>
-          }
           tags={elTags}
           updatedAt={element.updatedAt}
         />
@@ -230,12 +208,6 @@ export function HomeTaskCard({
         noteTitle={noteTitle}
         onOpenNote={onOpenNote}
         onSelectTag={onSelectTag}
-        badge={
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-muted/70 px-1.5 py-0.5 text-xs text-ink-muted">
-            <def.icon className="size-3 shrink-0" />
-            <span>{def.label}</span>
-          </span>
-        }
         tags={elTags}
         updatedAt={element.updatedAt}
       />
@@ -248,7 +220,6 @@ interface TaskDetailsFooterProps {
   noteTitle?: string;
   onOpenNote: (noteId: Id<"notes">) => void;
   onSelectTag: (tagId: Id<"tags">) => void;
-  badge: ReactNode;
   tags: Doc<"tags">[];
   updatedAt: number;
 }
@@ -258,13 +229,11 @@ function TaskDetailsFooter({
   noteTitle,
   onOpenNote,
   onSelectTag,
-  badge,
   tags,
   updatedAt,
 }: TaskDetailsFooterProps) {
   return (
     <footer className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5 text-xs text-ink-muted">
-      {badge}
       <button
         type="button"
         onClick={() => onOpenNote(noteId)}
@@ -285,10 +254,7 @@ function TaskDetailsFooter({
           <Chip color={tag.color}>#{tag.name}</Chip>
         </button>
       ))}
-      <span className="ml-auto inline-flex items-center gap-1 text-xs text-ink-muted">
-        <Clock className="size-3 shrink-0" />
-        <span>{formatRelativeTime(updatedAt)}</span>
-      </span>
+      <span className="ml-auto text-[11px] text-ink-muted">{formatRelativeTime(updatedAt)}</span>
     </footer>
   );
 }

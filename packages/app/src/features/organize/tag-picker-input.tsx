@@ -3,6 +3,7 @@ import { normalizeTagName } from "@fm-notes/core";
 import { cn } from "@fm-notes/ui";
 import { Hash, Plus } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useMemo, useRef, useState } from "react";
+import { isOptimisticId } from "../../data/mutations";
 
 interface TagPickerInputProps {
   /** Todas las etiquetas existentes. */
@@ -55,7 +56,11 @@ export function TagPickerInput({
 
   const commitOption = (option: Option) => {
     if (option.kind === "existing") {
-      onSelectExisting(option.tag._id);
+      if (isOptimisticId(option.tag._id)) {
+        onAddByName(option.tag.name);
+      } else {
+        onSelectExisting(option.tag._id);
+      }
     } else {
       onAddByName(option.name);
     }
@@ -70,7 +75,11 @@ export function TagPickerInput({
     const exactExisting = allTags.find((t) => t.name.toLowerCase() === lowerClean);
     if (exactExisting) {
       if (!assignedTagIds.includes(exactExisting._id)) {
-        onSelectExisting(exactExisting._id);
+        if (isOptimisticId(exactExisting._id)) {
+          onAddByName(exactExisting.name);
+        } else {
+          onSelectExisting(exactExisting._id);
+        }
       }
     } else {
       onAddByName(clean);
@@ -159,10 +168,8 @@ export function TagPickerInput({
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    commitOption(opt);
-                  }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => commitOption(opt)}
                   onMouseEnter={() => setHighlightIndex(idx)}
                   className={cn(
                     "flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-ink transition",
@@ -180,10 +187,8 @@ export function TagPickerInput({
                 type="button"
                 role="option"
                 aria-selected={active}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  commitOption(opt);
-                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => commitOption(opt)}
                 onMouseEnter={() => setHighlightIndex(idx)}
                 className={cn(
                   "flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left font-medium text-accent transition",

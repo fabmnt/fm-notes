@@ -71,26 +71,35 @@ export const pending = query({
   },
 });
 
-/** Todas las tareas activas (pendientes y finalizadas), ordenadas por actividad reciente. */
+const MAX_COMPLETED_TASKS = 200;
+
+/** Todas las tareas activas (todas las pendientes + tareas finalizadas recientes). */
 export const tasks = query({
   args: {},
   handler: async (ctx) => {
-    const [inbox, organized] = await Promise.all([
-      ctx.db
+    const pendingEls = await ctx.db
+      .query("elements")
+      .withIndex("by_pending_updated", (q) => q.eq("pending", true))
+      .order("desc")
+      .collect();
+
+    const seen = new Set<Id<"elements">>(pendingEls.map((el) => el._id));
+    const completedTasks: Doc<"elements">[] = [];
+
+    for (const status of ["inbox", "organized"] as const) {
+      for await (const el of ctx.db
         .query("elements")
-        .withIndex("by_status_updated", (q) => q.eq("status", "inbox"))
-        .order("desc")
-        .take(200),
-      ctx.db
-        .query("elements")
-        .withIndex("by_status_updated", (q) => q.eq("status", "organized"))
-        .order("desc")
-        .take(200),
-    ]);
-    const combined = [...inbox, ...organized]
-      .filter((el) => isElementTask(el))
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, 200);
+        .withIndex("by_status_updated", (q) => q.eq("status", status))
+        .order("desc")) {
+        if (seen.has(el._id) || !isElementTask(el)) continue;
+        seen.add(el._id);
+        completedTasks.push(el);
+        if (completedTasks.length >= MAX_COMPLETED_TASKS) break;
+      }
+      if (completedTasks.length >= MAX_COMPLETED_TASKS) break;
+    }
+
+    const combined = [...pendingEls, ...completedTasks].sort((a, b) => b.updatedAt - a.updatedAt);
     return presentAll(ctx, combined);
   },
 });

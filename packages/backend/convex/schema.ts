@@ -13,6 +13,8 @@ export default defineSchema({
     title: v.string(),
     pinned: v.boolean(),
     archived: v.boolean(),
+    /** Si está finalizada. Ausente en documentos previos equivale a pendiente (`false`). */
+    done: v.optional(v.boolean()),
     updatedAt: v.number(),
   }).index("by_archived_updated", ["archived", "updatedAt"]),
 

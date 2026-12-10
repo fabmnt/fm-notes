@@ -16,9 +16,12 @@ export const PALETTE = [
   "#64748b",
 ] as const;
 
-/** Color estable a partir de un texto (mismo nombre → mismo color). */
+/** Color estable a partir de un texto (mismo nombre -> mismo color). */
 export const pickColor = (seed: string): string => {
   let h = 0;
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length] ?? PALETTE[0];
 };
+
+/** Limpia espacios y cualquier prefijo `#` al normalizar el nombre de una etiqueta. */
+export const normalizeTagName = (name: string): string => name.trim().replace(/^#+/, "").trim();

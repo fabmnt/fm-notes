@@ -7,3 +7,6 @@ export { api };
 
 /** Elemento tal como lo reciben los clientes (documento + URL de su archivo). */
 export type ElementView = FunctionReturnType<typeof api.elements.byNote>[number];
+
+/** Resumen ligero por nota para filtrar y mostrar metadatos en Inicio. */
+export type NoteHomeMeta = FunctionReturnType<typeof api.notes.homeMeta>[number];

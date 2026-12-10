@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { deriveStatus, isPending, orderBetween, searchableText, toggleIn } from "./organize";
+import {
+  deriveStatus,
+  hasPendingWork,
+  isElementTask,
+  isPending,
+  orderBetween,
+  searchableText,
+  toggleIn,
+} from "./organize";
 import { emptyPayload, payloadFromRichText, payloadFromText } from "./payloads";
 
 describe("organize", () => {
@@ -26,6 +34,15 @@ describe("organize", () => {
   it("un to-do con ítems abiertos está pendiente", () => {
     const payload = { kind: "todo" as const, items: [{ id: "1", text: "x", done: false }] };
     expect(isPending({ status: "inbox", action: null, payload })).toBe(true);
+    expect(isElementTask({ action: null, payload })).toBe(true);
+    expect(hasPendingWork({ action: null, payload })).toBe(true);
+    expect(isElementTask({ action: null, payload: emptyPayload.text("nota") })).toBe(false);
+    expect(
+      isElementTask({
+        action: { done: true, dueAt: null },
+        payload: emptyPayload.text("completada"),
+      }),
+    ).toBe(true);
   });
 
   it("detecta URLs al capturar texto", () => {

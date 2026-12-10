@@ -1,9 +1,32 @@
-import { elementPayload, orderBetween, pickColor, toggleIn } from "@fm-notes/core";
+import {
+  elementPayload,
+  isElementTask,
+  normalizeTagName,
+  orderBetween,
+  pickColor,
+  toggleIn,
+} from "@fm-notes/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  internalMutation,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
 import { deleteElement, patchElement, presentAll, withDerived } from "./lib/elements";
+
+async function excludeArchivedNotes(ctx: QueryCtx, els: Doc<"elements">[]) {
+  const uniqueNoteIds = [...new Set(els.map((el) => el.noteId))];
+  const notes = await Promise.all(uniqueNoteIds.map((id) => ctx.db.get(id)));
+  const activeNoteIds = new Set<Id<"notes">>();
+  for (const note of notes) {
+    if (note && !note.archived) activeNoteIds.add(note._id);
+  }
+  return els.filter((el) => activeNoteIds.has(el.noteId));
+}
 
 // ---------- Consultas (reactivas: los clientes se actualizan solos) ----------
 
@@ -28,11 +51,10 @@ export const byTag = query({
       .query("elementTags")
       .withIndex("by_tag", (q) => q.eq("tagId", tagId))
       .collect();
-    const els = await Promise.all(links.map((l) => ctx.db.get(l.elementId)));
-    return presentAll(
-      ctx,
-      els.filter((e) => e !== null),
+    const els = (await Promise.all(links.map((l) => ctx.db.get(l.elementId)))).filter(
+      (e): e is Doc<"elements"> => e !== null && e.status !== "archived",
     );
+    return presentAll(ctx, await excludeArchivedNotes(ctx, els));
   },
 });
 
@@ -46,6 +68,39 @@ export const pending = query({
       .order("desc")
       .collect();
     return presentAll(ctx, els);
+  },
+});
+
+const MAX_COMPLETED_TASKS = 200;
+
+/** Todas las tareas activas (todas las pendientes + tareas finalizadas recientes). */
+export const tasks = query({
+  args: {},
+  handler: async (ctx) => {
+    const pendingEls = await ctx.db
+      .query("elements")
+      .withIndex("by_pending_updated", (q) => q.eq("pending", true))
+      .order("desc")
+      .collect();
+
+    const seen = new Set<Id<"elements">>(pendingEls.map((el) => el._id));
+    const completedTasks: Doc<"elements">[] = [];
+
+    for (const status of ["inbox", "organized"] as const) {
+      for await (const el of ctx.db
+        .query("elements")
+        .withIndex("by_status_updated", (q) => q.eq("status", status))
+        .order("desc")) {
+        if (seen.has(el._id) || !isElementTask(el)) continue;
+        seen.add(el._id);
+        completedTasks.push(el);
+        if (completedTasks.length >= MAX_COMPLETED_TASKS) break;
+      }
+      if (completedTasks.length >= MAX_COMPLETED_TASKS) break;
+    }
+
+    const combined = [...pendingEls, ...completedTasks].sort((a, b) => b.updatedAt - a.updatedAt);
+    return presentAll(ctx, combined);
   },
 });
 
@@ -71,10 +126,11 @@ export const search = query({
       .query("elements")
       .withSearchIndex("search_text", (s) => s.search("searchText", q))
       .take(50);
-    return presentAll(
+    const active = await excludeArchivedNotes(
       ctx,
       els.filter((e) => e.status !== "archived"),
     );
+    return presentAll(ctx, active);
   },
 });
 
@@ -157,16 +213,15 @@ export const toggleTag = mutation({
   handler: (ctx, { id, tagId }) => setTag(ctx, id, tagId),
 });
 
-/** Asigna una etiqueta por nombre, creándola si no existe. */
+/** Asigna una etiqueta por nombre, creándola si no existe (comparación sin distinguir mayúsculas). */
 export const addTagByName = mutation({
   args: { id: v.id("elements"), name: v.string() },
   handler: async (ctx, { id, name }) => {
-    const clean = name.trim().replace(/^#/, "");
+    const clean = normalizeTagName(name);
     if (!clean) return;
-    const existing = await ctx.db
-      .query("tags")
-      .withIndex("by_name", (q) => q.eq("name", clean))
-      .first();
+    const lower = clean.toLowerCase();
+    const allTags = await ctx.db.query("tags").withIndex("by_name").collect();
+    const existing = allTags.find((t) => t.name.toLowerCase() === lower);
     const tagId =
       existing?._id ?? (await ctx.db.insert("tags", { name: clean, color: pickColor(clean) }));
     const el = await ctx.db.get(id);

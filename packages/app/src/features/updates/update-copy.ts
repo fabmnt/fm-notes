@@ -16,6 +16,8 @@ export function readyTitle({ version }: ReadyStatus): string {
   return version ? `Nueva versión disponible: ${version}` : "Nueva versión disponible";
 }
 
-export function readyHint({ applyMode }: ReadyStatus): string {
+export function readyHint({ applyMode, installError }: ReadyStatus): string {
+  if (installError !== undefined)
+    return "No se pudo instalar la actualización. Intenta reiniciar de nuevo.";
   return applyHint[applyMode];
 }

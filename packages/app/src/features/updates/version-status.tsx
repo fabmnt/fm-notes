@@ -14,6 +14,8 @@ export function VersionStatus() {
 
   const isBusy = status.state === "checking" || status.state === "downloading";
   const isReady = status.state === "ready";
+  const installError = isReady ? status.installError : undefined;
+  const errorMessage = status.state === "error" ? status.message : installError;
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-2 text-xs text-ink-muted">
@@ -23,15 +25,17 @@ export function VersionStatus() {
         </p>
         <p
           role="status"
-          className={cn("truncate", isReady && "font-medium text-accent")}
-          title={status.state === "error" ? status.message : undefined}
+          className={cn(
+            errorMessage === undefined && "truncate",
+            isReady && installError === undefined && "font-medium text-accent",
+          )}
+          title={errorMessage}
         >
           {statusText(status)}
         </p>
       </div>
-      {isReady ? (
-        <ApplyUpdateControl applyMode={status.applyMode} compact />
-      ) : (
+      {isReady && <ApplyUpdateControl applyMode={status.applyMode} compact />}
+      {(!isReady || installError !== undefined) && (
         <button
           type="button"
           aria-label="Buscar actualizaciones"
@@ -56,7 +60,7 @@ function statusText(status: UpdateStatus): string {
     case "downloading":
       return `Descargando actualización (${status.percent} %)`;
     case "ready":
-      return "Versión nueva lista";
+      return status.installError === undefined ? "Versión nueva lista" : "No se pudo instalar";
     case "error":
       return "No se pudo buscar actualizaciones";
     default:

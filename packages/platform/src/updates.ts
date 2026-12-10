@@ -13,7 +13,7 @@ export type UpdateStatus =
   | { state: "checking" }
   | { state: "up-to-date" }
   | { state: "downloading"; percent: number }
-  | { state: "ready"; version: string | null; applyMode: UpdateApplyMode }
+  | { state: "ready"; version: string | null; applyMode: UpdateApplyMode; installError?: string }
   | { state: "error"; message: string };
 
 export interface UpdateSnapshot {

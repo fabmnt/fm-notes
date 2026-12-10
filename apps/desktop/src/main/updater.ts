@@ -1,5 +1,5 @@
 import { IPC, type UpdateSnapshot, type UpdateStatus } from "@fm-notes/platform";
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, autoUpdater as nativeAutoUpdater } from "electron";
 // electron-updater es CommonJS y define `autoUpdater` con un getter que Node no expone como export con nombre.
 import electronUpdater from "electron-updater";
 
@@ -21,6 +21,7 @@ export function setupAutoUpdates() {
     currentVersion: app.getVersion(),
     status: isActive ? { state: "idle" } : { state: "unsupported" },
   };
+  let isInstalling = false;
 
   const setStatus = (status: UpdateStatus) => {
     snapshot = { ...snapshot, status };
@@ -38,12 +39,31 @@ export function setupAutoUpdates() {
   autoUpdater.on("update-downloaded", ({ version }) =>
     setStatus({ state: "ready", version, applyMode: "restart" }),
   );
-  autoUpdater.on("error", (error) => setStatus({ state: "error", message: error.message }));
+  autoUpdater.on("error", (error) => {
+    const { status } = snapshot;
+    if (isInstalling && status.state === "ready") {
+      isInstalling = false;
+      setStatus({ ...status, installError: error.message });
+      return;
+    }
+    setStatus({ state: "error", message: error.message });
+  });
+
+  nativeAutoUpdater.on("before-quit-for-update", () => {
+    // El renderer ya esperó a los guardados o el usuario aceptó descartarlos.
+    // Convex puede bloquear el cierre con beforeunload incluso después de esa confirmación.
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.once("will-prevent-unload", (event) => event.preventDefault());
+    }
+  });
 
   async function check() {
-    const { state } = snapshot.status;
-    const isBusyOrDone = state === "checking" || state === "downloading" || state === "ready";
-    if (!isActive || isBusyOrDone) return;
+    const { status } = snapshot;
+    const isBusyOrDone =
+      status.state === "checking" ||
+      status.state === "downloading" ||
+      (status.state === "ready" && status.installError === undefined);
+    if (!isActive || isInstalling || isBusyOrDone) return;
     try {
       await autoUpdater.checkForUpdates();
     } catch {
@@ -52,12 +72,8 @@ export function setupAutoUpdates() {
   }
 
   async function apply() {
-    if (snapshot.status.state !== "ready") return;
-    // El renderer ya esperó a sus guardados o el usuario aceptó perderlos. Sin esto, el
-    // `beforeunload` de Convex cancela el cierre en silencio y la actualización no se instala.
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.webContents.on("will-prevent-unload", (event) => event.preventDefault());
-    }
+    if (isInstalling || snapshot.status.state !== "ready") return;
+    isInstalling = true;
     autoUpdater.quitAndInstall(true, true);
   }
 

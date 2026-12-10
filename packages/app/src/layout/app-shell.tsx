@@ -111,6 +111,7 @@ export function AppShell() {
 
           <NavLink
             to="/tasks"
+            end
             onClick={closeNav}
             className={({ isActive }) =>
               cn(

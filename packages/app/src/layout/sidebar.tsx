@@ -104,7 +104,7 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
             Ctrl K
           </kbd>
         </button>
-        <Item to="/tasks" icon={<CheckSquare className="size-4" />} onClick={onNavigate}>
+        <Item to="/tasks" end icon={<CheckSquare className="size-4" />} onClick={onNavigate}>
           Pendientes
         </Item>
         <Item to="/archived" icon={<Archive className="size-4" />} onClick={onNavigate}>

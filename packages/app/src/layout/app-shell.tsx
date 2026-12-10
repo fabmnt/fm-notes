@@ -1,5 +1,5 @@
 import { cn } from "@fm-notes/ui";
-import { CheckSquare, Menu, PlusCircle, Search } from "lucide-react";
+import { CheckSquare, Home, Menu, PlusCircle, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import { useCreateNote } from "../data/mutations";
@@ -80,6 +80,21 @@ export function AppShell() {
             <Menu className="size-5" />
             <span>Menú</span>
           </button>
+
+          <NavLink
+            to="/"
+            end
+            onClick={closeNav}
+            className={({ isActive }) =>
+              cn(
+                "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium transition",
+                isActive && !isNavOpen ? "text-accent" : "text-ink-muted hover:text-ink",
+              )
+            }
+          >
+            <Home className="size-5" />
+            <span>Inicio</span>
+          </NavLink>
 
           <button
             type="button"

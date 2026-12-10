@@ -7,6 +7,7 @@ import {
   CheckSquare,
   FileText,
   Hash,
+  Home,
   Monitor,
   Moon,
   Plus,
@@ -89,6 +90,9 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
       </Button>
 
       <div className="space-y-0.5">
+        <Item to="/" end icon={<Home className="size-4" />} onClick={onNavigate}>
+          Inicio
+        </Item>
         <button
           type="button"
           onClick={onOpenSearch}
@@ -251,15 +255,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 interface ItemProps {
   to: string;
+  end?: boolean;
   icon: ReactNode;
   children: ReactNode;
   onClick: () => void;
 }
 
-function Item({ to, icon, children, onClick }: ItemProps) {
+function Item({ to, end, icon, children, onClick }: ItemProps) {
   return (
     <NavLink
       to={to}
+      end={end}
       onClick={onClick}
       className={({ isActive }) =>
         cn(

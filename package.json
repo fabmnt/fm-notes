@@ -26,6 +26,7 @@
     "@biomejs/biome": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
+    "vercel": "68.9.0",
     "zod": "^4.6.7"
   }
 }

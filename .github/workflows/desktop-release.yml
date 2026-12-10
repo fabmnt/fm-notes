@@ -1,6 +1,7 @@
 name: CI and release
 
-# Every push to main (a merged PR) publishes a patch release: v0.2.0 -> v0.2.1.
+# Every push to main (a merged PR) deploys changed targets and publishes a patch desktop release
+# (v0.2.0 -> v0.2.1) when desktop or shared packages changed.
 # For a minor or major release, push the tag yourself instead
 # (e.g. `git tag v0.3.0 && git push origin v0.3.0`).
 # Both build the installers for Linux and Windows and attach them to a GitHub release.
@@ -14,13 +15,11 @@ on:
 permissions:
   contents: read
 
-env:
-  VERCEL_CLI_VERSION: 68.9.0
-
-# One release at a time, so two quick merges never compute the same version.
+# Cancel superseded PR runs immediately, but keep production releases serialized
+# so two quick merges never compute the same version.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('verify-pr-{0}', github.event.pull_request.number) || 'production-release' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
@@ -37,9 +36,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
 
-  version:
-    name: Choose version
-    needs: validate
+  plan:
+    name: Plan release
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -51,6 +49,9 @@ jobs:
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     outputs:
       tag: ${{ steps.pick.outputs.tag }}
+      release_desktop: ${{ steps.pick.outputs.release_desktop }}
+      deploy_web: ${{ steps.pick.outputs.deploy_web }}
+      deploy_backend: ${{ steps.pick.outputs.deploy_backend }}
     steps:
       - name: Require production configuration
         run: |
@@ -65,56 +66,76 @@ jobs:
           fetch-depth: 0
 
       - id: pick
-        name: Pick the release tag
+        name: Determine release tag and targets
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "release_desktop=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_web=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_backend=true" >> "$GITHUB_OUTPUT"
+            echo "Plan (tag): tag=$GITHUB_REF_NAME release_desktop=true deploy_web=true deploy_backend=true"
             exit 0
           fi
 
           # A tag pushed by hand on this commit already released it.
           if git tag --points-at HEAD --list 'v*' | grep -q .; then
             echo "This commit is already released; skipping."
+            echo "release_desktop=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_web=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_backend=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
           IFS=. read -r major minor patch <<< "${latest#v}"
-          echo "tag=v${major:-0}.${minor:-0}.$(( ${patch:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+          next_tag="v${major:-0}.${minor:-0}.$(( ${patch:-0} + 1 ))"
 
-  backend:
-    name: Deploy and verify backend
-    needs: [version, build, build-web]
-    if: needs.version.outputs.tag != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Confirm deployment target
-        run: pnpm check:backend --target-only
-      - name: Deploy backend from this commit
-        run: |
-          echo "target: production ($VITE_CONVEX_URL)"
-          # Validate already typechecks Convex. The CLI's lookup misses tsc hoisted to the workspace root.
-          pnpm --filter @fm-notes/backend exec convex deploy --typecheck disable --codegen disable
-      - name: Check client functions exist in production
-        run: pnpm check:backend
-      - name: Execute critical read queries
-        run: pnpm smoke:backend
+          desktop_re='^(apps/desktop/|packages/(app|core|elements|platform|tsconfig|ui)/|packages/backend/convex/_generated/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$)'
+          web_re='^(apps/web/|packages/(app|core|elements|platform|tsconfig|ui)/|packages/backend/convex/_generated/|vercel\.json$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$)'
+          backend_re='^(packages/backend/|scripts/(check|smoke)-backend\.mjs$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'
+
+          if [[ -z "$latest" ]]; then
+            release_desktop=true
+          else
+            desktop_changed=$(git diff --name-only "$latest..HEAD")
+            if grep -qE "$desktop_re" <<< "$desktop_changed"; then
+              release_desktop=true
+            else
+              release_desktop=false
+            fi
+          fi
+
+          if [[ -n "$BEFORE_SHA" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE_SHA..HEAD")
+            if grep -qE "$web_re" <<< "$changed"; then
+              deploy_web=true
+            else
+              deploy_web=false
+            fi
+            if grep -qE "$backend_re" <<< "$changed"; then
+              deploy_backend=true
+            else
+              deploy_backend=false
+            fi
+          else
+            deploy_web=true
+            deploy_backend=true
+          fi
+
+          if [[ "$release_desktop" == "true" ]]; then
+            echo "tag=$next_tag" >> "$GITHUB_OUTPUT"
+          fi
+          echo "release_desktop=$release_desktop" >> "$GITHUB_OUTPUT"
+          echo "deploy_web=$deploy_web" >> "$GITHUB_OUTPUT"
+          echo "deploy_backend=$deploy_backend" >> "$GITHUB_OUTPUT"
+          echo "Plan (main): tag=${next_tag} release_desktop=${release_desktop} deploy_web=${deploy_web} deploy_backend=${deploy_backend}"
 
   build-web:
     name: Build web
-    needs: version
-    if: needs.version.outputs.tag != ''
+    needs: plan
+    if: needs.plan.outputs.deploy_web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -131,11 +152,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: npm install --global "vercel@$VERCEL_CLI_VERSION"
       - name: Fetch production project settings
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+        run: pnpm exec vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Build production web artifact
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+        run: pnpm exec vercel build --prod --token="$VERCEL_TOKEN"
       - uses: actions/upload-artifact@v4
         with:
           name: web-prebuilt
@@ -145,8 +165,8 @@ jobs:
 
   build:
     name: Build (${{ matrix.os }})
-    needs: version
-    if: needs.version.outputs.tag != ''
+    needs: plan
+    if: needs.plan.outputs.release_desktop == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -159,34 +179,33 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Require the Convex URL
-        if: env.VITE_CONVEX_URL == ''
-        run: |
-          echo "::error::Set the VITE_CONVEX_URL repository variable (Settings > Secrets and variables > Actions > Variables)."
-          exit 1
-
       - uses: actions/checkout@v5
-
       - uses: pnpm/action-setup@v4
-
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
-
+      - name: Cache Electron and electron-builder
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-builder-${{ runner.os }}-${{ hashFiles('apps/desktop/package.json', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            electron-builder-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-
       - name: Build app
         run: pnpm turbo run build --filter=@fm-notes/desktop
-
       - name: Package installers
         working-directory: apps/desktop
         env:
           # No signing certificates yet: build unsigned installers.
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: pnpm exec electron-builder --publish never -c.extraMetadata.version="${RELEASE_TAG#v}"
-
       # latest*.yml and *.blockmap are the feed that installed apps read to update themselves.
       - uses: actions/upload-artifact@v4
         with:
@@ -199,24 +218,78 @@ jobs:
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest*.yml
 
-  release:
-    name: Publish release
-    needs: [version, backend]
-    if: needs.version.outputs.tag != ''
+  deploy:
+    name: Deploy and publish
+    needs: [validate, plan, build, build-web]
+    if: >-
+      always() &&
+      needs.validate.result == 'success' &&
+      needs.plan.result == 'success' &&
+      !contains(fromJSON('["failure", "cancelled"]'), needs.build.result) &&
+      !contains(fromJSON('["failure", "cancelled"]'), needs.build-web.result) &&
+      (
+        needs.plan.outputs.deploy_backend == 'true' ||
+        needs.plan.outputs.deploy_web == 'true' ||
+        needs.plan.outputs.release_desktop == 'true'
+      )
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Confirm backend deployment target
+        run: pnpm check:backend --target-only
+
+      - name: Deploy backend from this commit
+        if: needs.plan.outputs.deploy_backend == 'true'
+        run: |
+          echo "target: production ($VITE_CONVEX_URL)"
+          # Validate already typechecks Convex. The CLI's lookup misses tsc hoisted to the workspace root.
+          pnpm --filter @fm-notes/backend exec convex deploy --typecheck disable --codegen disable
+
+      - name: Check client functions exist in production
+        run: pnpm check:backend
+
+      - name: Execute critical read queries
+        run: pnpm smoke:backend
+
+      - name: Download web artifact
+        if: needs.plan.outputs.deploy_web == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: web-prebuilt
+          path: .vercel/output
+
+      - name: Publish web
+        if: needs.plan.outputs.deploy_web == 'true'
+        run: pnpm exec vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Download desktop installers
+        if: needs.plan.outputs.release_desktop == 'true'
+        uses: actions/download-artifact@v4
         with:
           pattern: installers-*
           path: installers
           merge-multiple: true
 
       - name: Verify installers and update metadata
+        if: needs.plan.outputs.release_desktop == 'true'
         env:
-          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: |
           version="${RELEASE_TAG#v}"
           for asset in "fm-notes-$version-linux-x86_64.AppImage" "fm-notes-$version-linux-amd64.deb" \
@@ -229,34 +302,11 @@ jobs:
 
       # On a main push the tag does not exist yet: --target creates it on the merged commit.
       - name: Create GitHub release
+        if: needs.plan.outputs.release_desktop == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: >
           gh release create "$RELEASE_TAG" installers/*
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
           --title "FM Notes $RELEASE_TAG" --generate-notes
-
-  release-web:
-    name: Publish web
-    needs: [version, backend]
-    if: needs.version.outputs.tag != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - run: npm install --global "vercel@$VERCEL_CLI_VERSION"
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-prebuilt
-          path: .vercel/output
-      - name: Publish the verified web artifact
-        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

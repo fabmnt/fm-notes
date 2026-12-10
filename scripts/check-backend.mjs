@@ -1,20 +1,37 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 const root = new URL("../", import.meta.url);
+const httpUrlSchema = z.url({ protocol: /^https?$/ });
+const expectedUrl = httpUrlSchema.parse(process.env.VITE_CONVEX_URL).replace(/\/$/, "");
+const specSchema = z.object({
+  url: httpUrlSchema,
+  functions: z.array(
+    z.object({ identifier: z.string(), visibility: z.object({ kind: z.string() }) }),
+  ),
+});
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 // Solo lee metadatos. No despliega código ni ejecuta mutaciones.
-const spec = JSON.parse(
-  execFileSync(pnpm, ["exec", "convex", "function-spec", "--prod"], {
-    cwd: fileURLToPath(new URL("packages/backend/", root)),
-    encoding: "utf8",
-    shell: process.platform === "win32",
-  }),
+const spec = specSchema.parse(
+  JSON.parse(
+    execFileSync(pnpm, ["exec", "convex", "function-spec", "--prod"], {
+      cwd: fileURLToPath(new URL("packages/backend/", root)),
+      encoding: "utf8",
+      shell: process.platform === "win32",
+    }),
+  ),
 );
 
-if (!process.env.VITE_CONVEX_URL || spec.url !== process.env.VITE_CONVEX_URL.replace(/\/$/, "")) {
+if (spec.url !== expectedUrl) {
   throw new Error("VITE_CONVEX_URL must match the production deployment being checked.");
+}
+
+// Antes del despliegue pueden faltar funciones nuevas; después se exige el contrato completo.
+if (process.argv.includes("--target-only")) {
+  console.log(`Verified deployment target: ${spec.url}`);
+  process.exit(0);
 }
 
 const available = new Set(

@@ -21,24 +21,65 @@ El escritorio necesita una sesión gráfica. Desde una terminal remota (SSH) no 
 
 Sin cuenta de Convex puedes usar un despliegue local: `CONVEX_AGENT_MODE=anonymous pnpm dev:backend`.
 
-| Script                                   | Qué hace                                                                |
-| ---------------------------------------- | ----------------------------------------------------------------------- |
-| `pnpm build`                             | Compila web y escritorio (Turborepo, con caché)                         |
-| `pnpm typecheck`                         | TypeScript estricto en todos los paquetes (incluye funciones de Convex) |
-| `pnpm test`                              | Vitest                                                                  |
-| `pnpm lint` / `pnpm format`              | Biome                                                                   |
-| `pnpm --filter @fm-notes/backend deploy` | Despliega las funciones de Convex a producción                          |
-| `pnpm --filter @fm-notes/desktop dist`   | Instaladores de escritorio (electron-builder)                           |
+| Script                                      | Qué hace                                                                |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| `pnpm build`                                | Compila web y escritorio (Turborepo, con caché)                         |
+| `pnpm typecheck`                            | TypeScript estricto en todos los paquetes (incluye funciones de Convex) |
+| `pnpm test`                                 | Vitest                                                                  |
+| `pnpm lint` / `pnpm format`                 | Biome                                                                   |
+| `pnpm verify`                               | Ejecuta lint, tipos y pruebas, igual que GitHub Actions                 |
+| `pnpm check:backend` / `pnpm smoke:backend` | Comprueba funciones y consultas reales del backend seleccionado         |
+| `pnpm --filter @fm-notes/backend deploy`    | Despliega las funciones de Convex a producción                          |
+| `pnpm --filter @fm-notes/desktop dist`      | Instaladores de escritorio (electron-builder)                           |
 
 La URL de Convex se lee de `packages/backend/.env.local` (`CONVEX_URL`) en tiempo de build; para producción pasa `VITE_CONVEX_URL` con la URL del despliegue de producción.
 
-Antes de publicar un cliente que use funciones nuevas, despliega primero el backend con
-`pnpm --filter @fm-notes/backend deploy`. La publicación de escritorio comprueba que todas las
-funciones usadas por el cliente existen en el backend de producción y que su URL coincide con
-`VITE_CONVEX_URL`. Requiere el secreto de Actions `CONVEX_DEPLOY_KEY` del despliegue de producción;
-la comprobación solo lee metadatos y no despliega ni modifica datos. También se puede ejecutar
-localmente con `VITE_CONVEX_URL=<url-de-producción> node scripts/check-backend.mjs` usando la sesión
-de Convex existente.
+## Validación y publicación
+
+El workflow `CI and release` ejecuta `pnpm verify` en cada PR a `main` y en cada push a `main`
+o a una etiqueta `v*`. Las PR no acceden a secretos ni despliegan producción.
+
+En una publicación, todas las etapas usan el mismo commit y dependen del éxito de la anterior:
+
+1. Lint, tipos y pruebas.
+2. Validación de la configuración y elección de la versión.
+3. Comprobación de que la clave de Convex apunta a `VITE_CONVEX_URL` y despliegue del backend.
+4. Comprobación de todas las funciones usadas por el cliente y consultas reales de lectura.
+5. Compilación web y empaquetado de instaladores Linux/Windows.
+6. Publicación de los artefactos ya compilados en Vercel y GitHub Releases.
+
+Las dos publicaciones esperan a todas las compilaciones. Si una falla, ninguna publicación
+empieza. Si falla una publicación después de comenzar, la otra puede haber terminado: GitHub y
+Vercel no comparten una transacción. El backend puede haber cambiado antes de un fallo de compilación,
+por lo que sus cambios deben mantener compatibilidad con clientes ya instalados.
+
+Los despliegues de producción se serializan con el grupo de concurrencia `production-release`.
+Vercel no publica automáticamente `main` desde Git; Actions controla la publicación de producción.
+Las previews de otras ramas siguen usando la integración Git y el backend de desarrollo.
+
+Configura estos valores en GitHub Actions:
+
+| Tipo     | Nombre              | Uso                                              |
+| -------- | ------------------- | ------------------------------------------------ |
+| Secreto  | `CONVEX_DEPLOY_KEY` | Clave del backend de producción                  |
+| Secreto  | `VERCEL_TOKEN`      | Acceso al proyecto web de Vercel                 |
+| Variable | `VITE_CONVEX_URL`   | URL del backend de producción                    |
+| Variable | `VERCEL_ORG_ID`     | `orgId` del archivo local `.vercel/project.json` |
+| Variable | `VERCEL_PROJECT_ID` | `projectId` del mismo archivo                    |
+
+La falta de cualquier valor detiene el flujo antes del despliegue del backend. La CLI de Vercel
+está fijada en `VERCEL_CLI_VERSION` para ambos jobs. El uso de `--prebuilt` evita reconstruir
+la web durante la publicación, siguiendo la [guía oficial de pipelines externos de Vercel](https://vercel.com/docs/git/external-pipelines).
+
+Para comprobar el backend localmente, usa `VITE_CONVEX_URL=<url> pnpm check:backend` y
+`VITE_CONVEX_URL=<url> pnpm smoke:backend`. La primera orden solo lee metadatos con la sesión o clave
+de Convex disponible. La segunda solo llama a `/api/query`, nunca a mutaciones: verifica notas,
+etiquetas, pendientes, archivados y búsqueda. Si hay notas o etiquetas, también comprueba sus
+consultas por id. No imprime contenido de documentos y rechaza errores de Convex incluso con HTTP 200.
+
+Para exigir las validaciones antes de aceptar cambios en `main`, configura además una regla de
+protección de rama que requiera una PR y el check `Validate`. El workflow controla las publicaciones;
+las reglas de protección se configuran por separado en GitHub.
 
 ## Estructura
 

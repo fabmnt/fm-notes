@@ -1,29 +1,65 @@
-name: Desktop release
+name: CI and release
 
 # Every push to main (a merged PR) publishes a patch release: v0.2.0 -> v0.2.1.
 # For a minor or major release, push the tag yourself instead
 # (e.g. `git tag v0.3.0 && git push origin v0.3.0`).
 # Both build the installers for Linux and Windows and attach them to a GitHub release.
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  VERCEL_CLI_VERSION: 68.9.0
 
 # One release at a time, so two quick merges never compute the same version.
 concurrency:
-  group: desktop-release
+  group: ${{ github.event_name == 'pull_request' && format('verify-pr-{0}', github.event.pull_request.number) || 'production-release' }}
   cancel-in-progress: false
 
 jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+
   version:
     name: Choose version
+    needs: validate
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     outputs:
       tag: ${{ steps.pick.outputs.tag }}
     steps:
+      - name: Require production configuration
+        run: |
+          for name in CONVEX_DEPLOY_KEY VITE_CONVEX_URL VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Actions configuration: $name"
+              exit 1
+            fi
+          done
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -47,10 +83,11 @@ jobs:
           echo "tag=v${major:-0}.${minor:-0}.$(( ${patch:-0} + 1 ))" >> "$GITHUB_OUTPUT"
 
   backend:
-    name: Check production backend
+    name: Deploy and verify backend
     needs: version
     if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
@@ -62,19 +99,54 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Require backend metadata access
-        if: env.CONVEX_DEPLOY_KEY == ''
+      - name: Confirm deployment target
+        run: pnpm check:backend --target-only
+      - name: Deploy backend from this commit
         run: |
-          echo "::error::Set the CONVEX_DEPLOY_KEY repository secret for the production deployment. This job only reads function metadata."
-          exit 1
+          echo "target: production ($VITE_CONVEX_URL)"
+          pnpm --filter @fm-notes/backend exec convex deploy --typecheck enable --codegen disable
       - name: Check client functions exist in production
-        run: node scripts/check-backend.mjs
+        run: pnpm check:backend
+      - name: Execute critical read queries
+        run: pnpm smoke:backend
+
+  build-web:
+    name: Build web
+    needs: [version, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_ENV: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install --global "vercel@$VERCEL_CLI_VERSION"
+      - name: Fetch production project settings
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Build production web artifact
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-prebuilt
+          include-hidden-files: true
+          if-no-files-found: error
+          path: .vercel/output
 
   build:
     name: Build (${{ matrix.os }})
     needs: [version, backend]
     if: needs.version.outputs.tag != ''
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -127,8 +199,11 @@ jobs:
 
   release:
     name: Publish release
-    needs: [version, build]
+    needs: [version, build, build-web]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -145,3 +220,25 @@ jobs:
           gh release create "$RELEASE_TAG" installers/*
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
           --title "FM Notes $RELEASE_TAG" --generate-notes
+
+  release-web:
+    name: Publish web
+    needs: [version, build, build-web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --global "vercel@$VERCEL_CLI_VERSION"
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-prebuilt
+          path: .vercel/output
+      - name: Publish the verified web artifact
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

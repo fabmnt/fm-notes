@@ -16,12 +16,16 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "lint": "biome check .",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test",
+    "check:backend": "node scripts/check-backend.mjs",
+    "smoke:backend": "node scripts/smoke-backend.mjs",
     "format": "biome check --write .",
     "clean": "turbo run clean && rm -rf node_modules .turbo"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "turbo": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "zod": "^4.6.7"
   }
 }

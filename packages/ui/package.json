@@ -3,7 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Sistema de dise\u00f1o: tokens Tailwind v4 y componentes primitivos sin l\u00f3gica de negocio.",
+  "description": "Sistema de diseño: tokens Tailwind v4 y componentes primitivos sin lógica de negocio.",
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#lib/*": "./src/lib/*.ts",
+    "#hooks/*": "./src/hooks/*.ts",
+    "#cn": "./src/cn.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/globals.css"
@@ -12,9 +18,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@tailwindcss/typography": "^0.5.19",
+    "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.4.0",
-    "@tailwindcss/typography": "^0.5.19"
+    "tailwind-merge": "^3.4.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -77,7 +77,7 @@ export function RichTextPrompt({
     editorProps: {
       attributes: {
         class:
-          "prose prose-sm dark:prose-invert fm-richtext max-w-none min-h-10 max-h-52 overflow-y-auto px-3 py-1.5 text-sm outline-none [&_img]:max-h-40",
+          "prose prose-sm dark:prose-invert fm-richtext box-content min-h-[2lh] max-h-[2lh] max-w-none overflow-y-auto px-3 py-1.5 text-sm outline-none md:max-h-[8lh] [&_img]:max-h-40",
       },
       handlePaste: (_view, event) => addFilesRef.current(event.clipboardData?.files ?? []),
       handleDrop: (_view, event) => addFilesRef.current(event.dataTransfer?.files ?? []),
@@ -124,7 +124,7 @@ export function RichTextPrompt({
       <RichTextToolbar editor={editor} className="border-b border-border/60 px-2 py-0.5" />
 
       {/* Área de edición con placeholder superpuesto */}
-      <div className="relative min-h-10 [--fm-image-max-height:10rem]">
+      <div className="relative [--fm-image-max-height:10rem]">
         {isEmpty && (
           <span className="pointer-events-none absolute top-1.5 left-3 select-none text-sm text-ink-muted">
             {placeholder}

@@ -39,19 +39,21 @@ La URL de Convex se lee de `packages/backend/.env.local` (`CONVEX_URL`) en tiemp
 El workflow `CI and release` ejecuta `pnpm verify` en cada PR a `main` y en cada push a `main`
 o a una etiqueta `v*`. Las PR no acceden a secretos ni despliegan producción.
 
-En una publicación, todas las etapas usan el mismo commit y dependen del éxito de la anterior:
+En una publicación, todas las etapas usan el mismo commit:
 
 1. Lint, tipos y pruebas.
 2. Validación de la configuración y elección de la versión.
-3. Comprobación de que la clave de Convex apunta a `VITE_CONVEX_URL` y despliegue del backend.
-4. Comprobación de todas las funciones usadas por el cliente y consultas reales de lectura.
-5. Compilación web y empaquetado de instaladores Linux/Windows.
+3. Compilación web y empaquetado de instaladores Linux/Windows en paralelo.
+4. Comprobación de que la clave de Convex apunta a `VITE_CONVEX_URL` y despliegue del backend.
+5. Comprobación de todas las funciones usadas por el cliente y consultas reales de lectura.
 6. Publicación de los artefactos ya compilados en Vercel y GitHub Releases.
 
-Las dos publicaciones esperan a todas las compilaciones. Si una falla, ninguna publicación
-empieza. Si falla una publicación después de comenzar, la otra puede haber terminado: GitHub y
-Vercel no comparten una transacción. El backend puede haber cambiado antes de un fallo de compilación,
-por lo que sus cambios deben mantener compatibilidad con clientes ya instalados.
+Si falla una compilación, el backend no se despliega y las publicaciones no empiezan.
+`pnpm verify` comprueba los tipos antes de compilar. El despliegue omite la comprobación
+duplicada de Convex porque su CLI no encuentra el compilador instalado en la raíz del monorepo.
+GitHub Releases exige los instaladores y sus archivos de actualización antes de publicar.
+GitHub y Vercel publican por separado, así que uno puede completar la publicación aunque el otro
+falle. Los cambios del backend deben mantener compatibilidad con los clientes ya instalados.
 
 Los despliegues de producción se serializan con el grupo de concurrencia `production-release`.
 Vercel no publica automáticamente `main` desde Git; Actions controla la publicación de producción.

@@ -84,7 +84,7 @@ jobs:
 
   backend:
     name: Deploy and verify backend
-    needs: version
+    needs: [version, build, build-web]
     if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -104,7 +104,8 @@ jobs:
       - name: Deploy backend from this commit
         run: |
           echo "target: production ($VITE_CONVEX_URL)"
-          pnpm --filter @fm-notes/backend exec convex deploy --typecheck enable --codegen disable
+          # Validate already typechecks Convex. The CLI's lookup misses tsc hoisted to the workspace root.
+          pnpm --filter @fm-notes/backend exec convex deploy --typecheck disable --codegen disable
       - name: Check client functions exist in production
         run: pnpm check:backend
       - name: Execute critical read queries
@@ -112,7 +113,8 @@ jobs:
 
   build-web:
     name: Build web
-    needs: [version, backend]
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -143,7 +145,7 @@ jobs:
 
   build:
     name: Build (${{ matrix.os }})
-    needs: [version, backend]
+    needs: version
     if: needs.version.outputs.tag != ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -199,7 +201,8 @@ jobs:
 
   release:
     name: Publish release
-    needs: [version, build, build-web]
+    needs: [version, backend]
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -210,6 +213,19 @@ jobs:
           pattern: installers-*
           path: installers
           merge-multiple: true
+
+      - name: Verify installers and update metadata
+        env:
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          for asset in "fm-notes-$version-linux-x86_64.AppImage" "fm-notes-$version-linux-amd64.deb" \
+            "fm-notes-$version-win-x64.exe" "fm-notes-$version-win-x64.exe.blockmap" latest-linux.yml latest.yml; do
+            if [[ ! -s "installers/$asset" ]]; then
+              echo "::error::Missing or empty release asset: $asset"
+              exit 1
+            fi
+          done
 
       # On a main push the tag does not exist yet: --target creates it on the merged commit.
       - name: Create GitHub release
@@ -223,7 +239,8 @@ jobs:
 
   release-web:
     name: Publish web
-    needs: [version, build, build-web]
+    needs: [version, backend]
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

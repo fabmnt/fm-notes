@@ -46,15 +46,18 @@ de Convex existente.
 apps/
   web/        Vite SPA: monta @fm-notes/app con la plataforma web
   desktop/    Electron (electron-vite): main · preload · renderer
+  mobile/     Capacitor Android (Play Store): monta @fm-notes/app con OTA
 packages/
   backend/    Convex: schema.ts, consultas, mutaciones, acción de previsualización de enlaces
   core/       Validadores del contenido de elementos (convex/values) y reglas puras
-  platform/   Lo que cambia entre navegador y Electron (abrir enlaces, incrustar webs)
+  platform/   Lo que cambia entre navegador, Electron y Android (enlaces, embebidos, actualizaciones)
   elements/   Registro de tipos de elemento: un archivo por tipo en src/kinds
   app/        Núcleo de la UI: features, rutas, mutaciones optimistas
   ui/         Sistema de diseño (Tailwind v4) y primitivos
   tsconfig/   Presets de TypeScript compartidos
 ```
+
+Para desarrollo y publicación de la app Android en Google Play Store, consulta [docs/android-play-store.md](docs/android-play-store.md).
 
 Reglas de dependencia: `core` no depende de ningún paquete interno; `backend` usa `core` para validar y derivar campos; `elements` no conoce Convex (recibe `ElementLike`); `app` habla con Convex mediante `api` de `@fm-notes/backend`; las `apps/*` solo ensamblan.
 

@@ -3,11 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Contrato entre el núcleo web y el entorno (navegador o Electron). Sin React.",
+  "description": "Contrato entre el núcleo web y el entorno (navegador, Electron o Capacitor). Sin React.",
   "exports": {
     ".": "./src/index.ts",
     "./web": "./src/web.ts",
     "./desktop": "./src/desktop.ts",
+    "./mobile": "./src/mobile.ts",
+    "./mobile-manifest": "./src/mobile-manifest.ts",
     "./version-manifest": "./src/version-manifest.ts"
   },
   "scripts": {

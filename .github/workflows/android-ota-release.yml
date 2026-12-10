@@ -1,0 +1,111 @@
+name: Android OTA release
+
+# Tras publicar una release de escritorio en GitHub (cada merge a main o tag v*),
+# compila @fm-notes/mobile y adjunta android-bundle.zip + android-latest.json a esa misma release.
+on:
+  workflow_run:
+    workflows: ["Desktop release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag de release existente donde adjuntar el bundle OTA (p. ej. v0.2.6)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-ota-release
+  cancel-in-progress: false
+
+jobs:
+  publish-ota:
+    name: Build and upload Android OTA bundle
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - id: target
+        name: Resolve release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          WORKFLOW_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [[ -n "$INPUT_TAG" ]]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git fetch --tags --force
+          tag=$(git tag --points-at "$WORKFLOW_SHA" --list 'v*' --sort=-v:refname | head -n 1)
+          if [[ -z "$tag" ]]; then
+            echo "No release tag found for commit $WORKFLOW_SHA; skipping OTA upload."
+            exit 0
+          fi
+
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "GitHub release $tag does not exist; skipping OTA upload."
+            exit 0
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Require Convex configuration
+        if: steps.target.outputs.tag != '' && (env.VITE_CONVEX_URL == '' || env.CONVEX_DEPLOY_KEY == '')
+        run: |
+          echo "::error::Set VITE_CONVEX_URL (variable) and CONVEX_DEPLOY_KEY (secret) before publishing Android OTA bundles."
+          exit 1
+
+      - uses: pnpm/action-setup@v4
+        if: steps.target.outputs.tag != ''
+
+      - uses: actions/setup-node@v5
+        if: steps.target.outputs.tag != ''
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.target.outputs.tag != ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Check client functions exist in production
+        if: steps.target.outputs.tag != ''
+        run: node scripts/check-backend.mjs
+
+      - name: Build mobile web bundle
+        if: steps.target.outputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          VITE_MOBILE_VERSION="${RELEASE_TAG#v}" pnpm turbo run build --filter=@fm-notes/mobile
+
+      - name: Package OTA zip and manifest
+        if: steps.target.outputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+        run: pnpm --filter @fm-notes/mobile ota:bundle
+
+      - name: Upload OTA assets to GitHub release
+        if: steps.target.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            apps/mobile/release/android-bundle.zip \
+            apps/mobile/release/android-latest.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber

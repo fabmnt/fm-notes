@@ -34,8 +34,8 @@ export function Sidebar({ isOpen, onNavigate, onOpenSearch }: SidebarProps) {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-surface-muted p-3 transition-transform",
-        "md:static md:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-surface-muted px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform",
+        "md:static md:translate-x-0 md:p-3",
         isOpen ? "translate-x-0" : "-translate-x-full",
       )}
     >

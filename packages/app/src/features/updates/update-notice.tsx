@@ -16,7 +16,7 @@ export function UpdateNotice() {
   return (
     <section
       aria-label="Actualización disponible"
-      className="absolute inset-x-3 top-16 z-20 flex max-h-[40%] items-start gap-3 overflow-y-auto rounded-card border border-border bg-surface p-3 shadow-lg md:right-4 md:left-auto md:w-80"
+      className="absolute inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-20 flex max-h-[40%] items-start gap-3 overflow-y-auto rounded-card border border-border bg-surface p-3 shadow-lg md:right-4 md:left-auto md:w-80"
     >
       <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" />
       <div className="min-w-0 flex-1 space-y-2">

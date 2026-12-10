@@ -12,6 +12,7 @@
     "dev:backend": "turbo run dev --filter=@fm-notes/backend",
     "dev:web": "turbo run dev --filter=@fm-notes/web",
     "dev:desktop": "turbo run dev --filter=@fm-notes/desktop",
+    "dev:mobile": "turbo run dev --filter=@fm-notes/mobile",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

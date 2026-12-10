@@ -34,6 +34,7 @@ export default defineSchema({
   })
     .index("by_note_order", ["noteId", "order"])
     .index("by_pending_updated", ["pending", "updatedAt"])
+    .index("by_status_updated", ["status", "updatedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["status"] }),
 
   /** Tabla puente: permite consultar por etiqueta con índice. */

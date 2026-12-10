@@ -1,5 +1,4 @@
 import { IMAGE_NODE, type ImageNodeAttrs, imageNode } from "@fm-notes/core";
-import { cn } from "@fm-notes/ui";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import {
   type Editor,
@@ -9,6 +8,7 @@ import {
   type ReactNodeViewProps,
   ReactNodeViewRenderer,
 } from "@tiptap/react";
+import { useEffect, useState } from "react";
 import { ImageFrame } from "./image-frame";
 import { rememberLocalImage, useImageUrl } from "./image-urls";
 
@@ -45,14 +45,26 @@ export const ImageNode = Node.create({
   },
 });
 
-function ImageNodeView({ node, selected }: ReactNodeViewProps) {
+function ImageNodeView({ node, selected, editor }: ReactNodeViewProps) {
   const { storageId, alt } = node.attrs as Partial<ImageNodeAttrs>;
   const src = useImageUrl(storageId ?? null);
+  const [editorFocused, setEditorFocused] = useState(() => editor.isFocused);
+
+  useEffect(() => {
+    const onFocus = () => setEditorFocused(true);
+    const onBlur = () => setEditorFocused(false);
+    setEditorFocused(editor.isFocused);
+    editor.on("focus", onFocus);
+    editor.on("blur", onBlur);
+    return () => {
+      editor.off("focus", onFocus);
+      editor.off("blur", onBlur);
+    };
+  }, [editor]);
+
   return (
-    <NodeViewWrapper
-      className={cn("not-prose my-3 rounded-lg", selected && "ring-2 ring-accent/60")}
-    >
-      <ImageFrame src={src} alt={alt ?? ""} />
+    <NodeViewWrapper className="not-prose my-3">
+      <ImageFrame src={src} alt={alt ?? ""} selected={selected && editorFocused} />
     </NodeViewWrapper>
   );
 }

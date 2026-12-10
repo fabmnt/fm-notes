@@ -1,8 +1,23 @@
 import "@excalidraw/excalidraw/index.css";
 import { Excalidraw } from "@excalidraw/excalidraw";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebouncedCallback } from "../hooks/use-debounced";
 import type { ElementViewProps } from "../types";
+
+function useIsDarkMode(): boolean {
+  const [dark, setDark] = useState(
+    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
+  );
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setDark(root.classList.contains("dark"));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  return dark;
+}
 
 interface ExcalidrawElementLike {
   id?: string;
@@ -26,6 +41,7 @@ function sceneSignature(scene: Scene | null | undefined): string {
 }
 
 export default function DrawingCanvas({ payload, onChange }: ElementViewProps<"drawing">) {
+  const isDark = useIsDarkMode();
   const save = useDebouncedCallback(onChange, 800);
   const scene = payload.scene as Scene | null;
   const lastSignatureRef = useRef<string>(sceneSignature(scene));
@@ -40,6 +56,7 @@ export default function DrawingCanvas({ payload, onChange }: ElementViewProps<"d
 
   return (
     <Excalidraw
+      theme={isDark ? "dark" : "light"}
       initialData={initialData}
       onChange={(elements, _appState, files) => {
         const nextScene: Scene = { elements, files };

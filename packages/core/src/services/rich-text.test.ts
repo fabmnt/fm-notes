@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { payloadFromRichText } from "./payloads";
-import { hasRichContent, imageNode, imageStorageIds, textPayloadFromImageMedia } from "./rich-text";
+import {
+  hasRichContent,
+  imageNode,
+  imageStorageIds,
+  textPayloadFromImageMedia,
+  trimRichTextDoc,
+} from "./rich-text";
 
 const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
 const docWith = (...content: unknown[]) => ({ type: "doc", content });
@@ -70,5 +76,34 @@ describe("imágenes en texto enriquecido", () => {
       plain: "",
       doc: docWith(imageNode({ storageId: "s1", alt: "" })),
     });
+  });
+
+  it("recorta párrafos vacíos y saltos sobrantes en los extremos del documento", () => {
+    const dirty = docWith(
+      { type: "paragraph" },
+      { type: "paragraph", content: [{ type: "text", text: "   " }] },
+      paragraph("contenido"),
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "última línea" }, { type: "hardBreak" }],
+      },
+      { type: "paragraph" },
+      { type: "paragraph", content: [{ type: "hardBreak" }] },
+    );
+    expect(trimRichTextDoc(dirty)).toEqual(
+      docWith(paragraph("contenido"), paragraph("última línea")),
+    );
+  });
+
+  it("conserva los párrafos vacíos intermedios y documentos con solo imágenes", () => {
+    const withMiddleBlank = docWith(paragraph("uno"), { type: "paragraph" }, paragraph("dos"));
+    expect(trimRichTextDoc(withMiddleBlank)).toEqual(withMiddleBlank);
+
+    const imageWithTrailingBlank = docWith(imageNode({ storageId: "s1", alt: "" }), {
+      type: "paragraph",
+    });
+    expect(trimRichTextDoc(imageWithTrailingBlank)).toEqual(
+      docWith(imageNode({ storageId: "s1", alt: "" })),
+    );
   });
 });

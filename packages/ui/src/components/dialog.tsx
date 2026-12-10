@@ -66,7 +66,7 @@ function OpenDialog({ onClose, label, className, children }: Omit<DialogProps, "
         if (e.target === e.currentTarget) onClose();
       }}
       className={cn(
-        "m-auto max-h-[92vh] max-w-[95vw] overflow-hidden rounded-card border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-black/60",
+        "m-auto max-h-[92vh] max-w-[95vw] overflow-hidden rounded-card border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-black/55 dark:bg-surface-muted dark:shadow-black/60 dark:backdrop:bg-black/75",
         className,
       )}
     >

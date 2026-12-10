@@ -6,6 +6,7 @@ import { createBrowserRouter, createHashRouter, RouterProvider } from "react-rou
 import { settlePendingWrites } from "./data/pending-writes";
 import { uploadFile } from "./data/upload";
 import { PlatformProvider } from "./providers/platform";
+import { ThemeProvider } from "./providers/theme";
 import { routes } from "./routes";
 
 export interface FmNotesAppProps {
@@ -35,12 +36,14 @@ export function FmNotesApp({ platform, convexUrl, history = "browser" }: FmNotes
   );
 
   return (
-    <ConvexProvider client={convex}>
-      <PlatformProvider platform={platform}>
-        <ElementsHostProvider value={host}>
-          <RouterProvider router={router} />
-        </ElementsHostProvider>
-      </PlatformProvider>
-    </ConvexProvider>
+    <ThemeProvider>
+      <ConvexProvider client={convex}>
+        <PlatformProvider platform={platform}>
+          <ElementsHostProvider value={host}>
+            <RouterProvider router={router} />
+          </ElementsHostProvider>
+        </PlatformProvider>
+      </ConvexProvider>
+    </ThemeProvider>
   );
 }

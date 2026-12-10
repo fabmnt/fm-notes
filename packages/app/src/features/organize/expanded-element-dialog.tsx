@@ -24,17 +24,15 @@ export function ExpandedElementDialog({ element, open, onClose, onChange }: Prop
   const View = def.View as unknown as AnyView;
 
   return (
-    <Dialog open={open} onClose={onClose} label={`${def.label} ampliado`} className="w-5xl">
+    <Dialog open={open} onClose={onClose} label="Elemento ampliado" className="w-5xl">
       <div className="flex max-h-[92vh] flex-col">
-        <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5 text-sm text-ink-muted">
-          <def.icon className="size-4" />
-          <span>{def.label}</span>
+        <header className="flex shrink-0 items-center justify-end border-b border-border px-3 py-2 text-ink-muted">
           <button
             type="button"
             aria-label="Cerrar"
             title="Cerrar (Esc)"
             onClick={onClose}
-            className="ml-auto rounded p-1 transition hover:bg-surface-muted hover:text-ink"
+            className="rounded p-1 transition hover:bg-surface-muted hover:text-ink"
           >
             <X className="size-4" />
           </button>

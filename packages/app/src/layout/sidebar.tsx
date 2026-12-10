@@ -1,19 +1,34 @@
 import { api, type Id } from "@fm-notes/backend";
 import { Button, cn } from "@fm-notes/ui";
 import { useQuery } from "convex/react";
-import { Check, CheckSquare, FileText, Hash, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  Archive,
+  Check,
+  CheckSquare,
+  FileText,
+  Hash,
+  Monitor,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+  Trash2,
+  X,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { isOptimisticId, useCreateNote, useRemoveNote } from "../data/mutations";
 import { VersionStatus } from "../features/updates/version-status";
+import { type ThemePreference, useTheme } from "../providers/theme";
 
 interface SidebarProps {
   /** Only used below the `md` breakpoint, where the sidebar is an overlay drawer. */
   isOpen: boolean;
   onNavigate: () => void;
+  onOpenSearch: () => void;
 }
 
-export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
+export function Sidebar({ isOpen, onNavigate, onOpenSearch }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const notes = useQuery(api.notes.list) ?? [];
@@ -57,16 +72,27 @@ export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
         </button>
       </div>
 
-      <Button variant="primary" onClick={newNote}>
+      <Button variant="secondary" onClick={newNote}>
         <Plus className="size-4" /> Nueva nota
       </Button>
 
       <div className="space-y-0.5">
-        <Item to="/search" icon={<Search className="size-4" />} onClick={onNavigate}>
-          Buscar
-        </Item>
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-ink transition hover:bg-surface"
+        >
+          <Search className="size-4 shrink-0" />
+          <span className="flex-1 truncate">Buscar</span>
+          <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-sans text-[10px] font-medium text-ink-muted md:inline-block">
+            Ctrl K
+          </kbd>
+        </button>
         <Item to="/tasks" icon={<CheckSquare className="size-4" />} onClick={onNavigate}>
           Pendientes
+        </Item>
+        <Item to="/archived" icon={<Archive className="size-4" />} onClick={onNavigate}>
+          Archivados
         </Item>
       </div>
 
@@ -148,10 +174,53 @@ export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
         ))}
       </Section>
 
-      <div className="mt-auto border-t border-border pt-3">
+      <div className="mt-auto space-y-3 border-t border-border pt-3">
+        <ThemeSwitcher />
         <VersionStatus />
       </div>
     </aside>
+  );
+}
+
+const THEME_OPTIONS: readonly {
+  value: ThemePreference;
+  label: string;
+  icon: typeof Sun;
+}[] = [
+  { value: "light", label: "Claro", icon: Sun },
+  { value: "dark", label: "Oscuro", icon: Moon },
+  { value: "system", label: "Sistema", icon: Monitor },
+];
+
+function ThemeSwitcher() {
+  const { preference, setPreference } = useTheme();
+  return (
+    <fieldset
+      aria-label="Tema de apariencia"
+      className="grid grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.5"
+    >
+      {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+        const active = preference === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={active}
+            title={`Tema: ${label}`}
+            onClick={() => setPreference(value)}
+            className={cn(
+              "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition",
+              active
+                ? "bg-surface-muted text-ink shadow-2xs dark:bg-surface-elevated"
+                : "text-ink-muted hover:text-ink",
+            )}
+          >
+            <Icon className="size-3.5 shrink-0" />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
 

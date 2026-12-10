@@ -252,6 +252,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - run: npm install --global "vercel@$VERCEL_CLI_VERSION"
       - uses: actions/download-artifact@v4
         with:

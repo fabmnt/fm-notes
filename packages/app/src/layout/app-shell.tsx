@@ -1,16 +1,35 @@
 import { cn } from "@fm-notes/ui";
 import { CheckSquare, Menu, PlusCircle, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { useCreateNote } from "../data/mutations";
+import { SearchDialog } from "../features/search/search-dialog";
 import { UpdateNotice } from "../features/updates/update-notice";
 import { Sidebar } from "./sidebar";
 
 export function AppShell() {
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const navigate = useNavigate();
   const createNote = useCreateNote();
   const closeNav = () => setIsNavOpen(false);
+
+  const openSearch = () => {
+    closeNav();
+    setIsSearchOpen(true);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsNavOpen(false);
+        setIsSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const newNote = async () => {
     const id = await createNote({});
@@ -20,12 +39,12 @@ export function AppShell() {
 
   return (
     <div className="flex h-full">
-      <Sidebar isOpen={isNavOpen} onNavigate={closeNav} />
+      <Sidebar isOpen={isNavOpen} onNavigate={closeNav} onOpenSearch={openSearch} />
       {isNavOpen && (
         <button
           type="button"
           aria-label="Cerrar menú"
-          className="fixed inset-0 z-30 bg-black/30 md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
           onClick={closeNav}
         />
       )}
@@ -52,19 +71,18 @@ export function AppShell() {
             <span>Menú</span>
           </button>
 
-          <NavLink
-            to="/search"
-            onClick={closeNav}
-            className={({ isActive }) =>
-              cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium transition",
-                isActive && !isNavOpen ? "text-accent" : "text-ink-muted hover:text-ink",
-              )
-            }
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Buscar"
+            className={cn(
+              "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium transition",
+              isSearchOpen ? "text-accent" : "text-ink-muted hover:text-ink",
+            )}
           >
             <Search className="size-5" />
             <span>Buscar</span>
-          </NavLink>
+          </button>
 
           <NavLink
             to="/tasks"
@@ -84,13 +102,14 @@ export function AppShell() {
             type="button"
             onClick={newNote}
             aria-label="Nueva nota"
-            className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium text-accent transition hover:opacity-80"
+            className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium text-ink-muted transition hover:text-ink"
           >
             <PlusCircle className="size-5" />
             <span>Nueva</span>
           </button>
         </nav>
       </div>
+      <SearchDialog open={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
     </div>
   );
 }

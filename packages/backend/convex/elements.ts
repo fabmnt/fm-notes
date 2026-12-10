@@ -49,6 +49,19 @@ export const pending = query({
   },
 });
 
+/** Elementos archivados, del más reciente al más antiguo. */
+export const archived = query({
+  args: {},
+  handler: async (ctx) => {
+    const els = await ctx.db
+      .query("elements")
+      .withIndex("by_status_updated", (q) => q.eq("status", "archived"))
+      .order("desc")
+      .take(200);
+    return presentAll(ctx, els);
+  },
+});
+
 /** Búsqueda de texto completo sobre todos los tipos (texto, enlaces, tablas, to-dos…). */
 export const search = query({
   args: { q: v.string() },
@@ -182,6 +195,15 @@ export const completeTask = mutation({
 export const archive = mutation({
   args: { id: v.id("elements") },
   handler: (ctx, { id }) => patchElement(ctx, id, { status: "archived" }).then(() => undefined),
+});
+
+export const unarchive = mutation({
+  args: { id: v.id("elements") },
+  handler: async (ctx, { id }) => {
+    const el = await ctx.db.get(id);
+    if (el?.status !== "archived") return;
+    await patchElement(ctx, id, { status: el.tagIds.length > 0 ? "organized" : "inbox" });
+  },
 });
 
 export const reorder = mutation({

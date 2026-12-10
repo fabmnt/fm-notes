@@ -35,11 +35,15 @@ export function ElementList({
   empty,
   variant = "card",
   reorderable = false,
+  noteTitles,
+  onOpenNote,
 }: {
   elements: ElementView[] | undefined;
   empty: string;
   variant?: "card" | "note";
   reorderable?: boolean;
+  noteTitles?: ReadonlyMap<Id<"notes">, string>;
+  onOpenNote?: (noteId: Id<"notes">) => void;
 }) {
   const tags = useQuery(api.tags.list) ?? [];
   const reorderElement = useReorderElement();
@@ -135,13 +139,17 @@ export function ElementList({
         if (!started) return;
         if (scrollParent) {
           const rect = scrollParent.getBoundingClientRect();
-          const edge = 56;
-          if (lastClientY < rect.top + edge) {
-            const ratio = Math.max(0, Math.min(1, (rect.top + edge - lastClientY) / edge));
+          const topEdge = 88;
+          const bottomEdge = 148;
+          if (lastClientY < rect.top + topEdge) {
+            const ratio = Math.max(0, Math.min(1, (rect.top + topEdge - lastClientY) / topEdge));
             scrollParent.scrollTop -= Math.ceil(10 * ratio);
             updateDrop(lastClientY);
-          } else if (lastClientY > rect.bottom - edge) {
-            const ratio = Math.max(0, Math.min(1, (lastClientY - (rect.bottom - edge)) / edge));
+          } else if (lastClientY > rect.bottom - bottomEdge) {
+            const ratio = Math.max(
+              0,
+              Math.min(1, (lastClientY - (rect.bottom - bottomEdge)) / bottomEdge),
+            );
             scrollParent.scrollTop += Math.ceil(10 * ratio);
             updateDrop(lastClientY);
           }
@@ -254,6 +262,8 @@ export function ElementList({
               element={el}
               tags={tags}
               variant={variant}
+              noteTitle={noteTitles?.get(el.noteId)}
+              onOpenNote={onOpenNote}
               isDragging={dragState?.activeId === el._id}
               isAnyDragging={dragState !== null}
               dragHandleProps={
@@ -279,7 +289,7 @@ export function ElementList({
 
 function DropIndicator() {
   return (
-    <div aria-hidden className="mx-auto flex w-full max-w-[calc(48rem+4rem)] items-center px-8">
+    <div aria-hidden className="flex w-full items-center">
       <span className="size-2 shrink-0 rounded-full bg-accent" />
       <span className="h-0.5 flex-1 rounded-full bg-accent" />
     </div>

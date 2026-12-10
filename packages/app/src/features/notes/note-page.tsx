@@ -19,14 +19,14 @@ export function NotePage() {
   const removeNote = useRemoveNote();
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<Id<"notes"> | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const shouldScrollRef = useRef(false);
 
   const elementCount = elements?.length ?? 0;
   useEffect(() => {
     if (!shouldScrollRef.current || elementCount === 0) return;
     shouldScrollRef.current = false;
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [elementCount]);
 
   if (note === undefined) return null;
@@ -42,10 +42,10 @@ export function NotePage() {
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div ref={scrollRef} className="flex h-full flex-col overflow-y-auto">
       {/* Cabecera fija con el título y la acción para eliminar la nota */}
-      <header className="shrink-0 border-b border-border/60 bg-surface/95 px-4 py-3 backdrop-blur-xs md:px-6">
-        <div className="mx-auto flex w-full max-w-3xl items-center gap-3">
+      <header className="sticky top-0 z-10 shrink-0 border-b border-border/60 bg-surface/95 px-4 py-3 backdrop-blur-xs md:px-10">
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-3">
           <input
             value={note.title}
             onChange={(e) => rename({ id: note._id, title: e.target.value })}
@@ -72,7 +72,7 @@ export function NotePage() {
             <Button
               aria-label="Eliminar nota"
               title="Eliminar nota"
-              className="shrink-0 p-2 text-ink-muted hover:text-red-500"
+              className="-mr-2 shrink-0 p-2 text-ink-muted hover:text-red-500"
               onClick={() => setConfirmDeleteId(note._id)}
             >
               <Trash2 className="size-4" />
@@ -81,19 +81,20 @@ export function NotePage() {
         </div>
       </header>
 
-      {/* Flujo de elementos: las tarjetas ocupan todo el ancho disponible al hacer hover */}
-      <div className="flex-1 overflow-y-auto px-2 py-4 md:px-4">
-        <ElementList
-          elements={elements}
-          variant="note"
-          reorderable
-          empty="Inbox vacío. Escribe abajo para añadir tu primer elemento."
-        />
-        <div ref={endRef} />
+      {/* Flujo de elementos alineado a la misma columna central que la cabecera y el composer */}
+      <div className="flex-1 px-4 py-4 md:px-10">
+        <div className="mx-auto w-full max-w-3xl">
+          <ElementList
+            elements={elements}
+            variant="note"
+            reorderable
+            empty="Inbox vacío. Escribe abajo para añadir tu primer elemento."
+          />
+        </div>
       </div>
 
       {/* Prompt inferior estilo chat */}
-      <div className="shrink-0 border-t border-border/60 bg-surface/95 px-4 pb-4 pt-3 backdrop-blur-xs md:px-6">
+      <div className="sticky bottom-0 z-10 shrink-0 border-t border-border/60 bg-surface/95 px-4 py-2.5 backdrop-blur-xs md:px-10">
         <div className="mx-auto w-full max-w-3xl">
           <CaptureBar
             noteId={note._id}

@@ -8,6 +8,7 @@ import {
   useRemoveElement,
   useToggleTag,
   useToggleTask,
+  useUnarchiveElement,
   useUpdatePayload,
 } from "../../data/mutations";
 
@@ -19,6 +20,7 @@ export function useElementActions(el: ElementView) {
   const addTagByName = useAddTagByName();
   const toggleTask = useToggleTask();
   const archive = useArchiveElement();
+  const unarchive = useUnarchiveElement();
   const remove = useRemoveElement();
   const id = el._id;
   const pendingCreate = isOptimisticId(id);
@@ -32,6 +34,7 @@ export function useElementActions(el: ElementView) {
     toggleTask: () => (pendingCreate ? undefined : toggleTask({ id })),
     completeTask: (done: boolean) => (pendingCreate ? undefined : completeTask({ id, done })),
     archive: () => (pendingCreate ? undefined : archive({ id })),
+    unarchive: () => (pendingCreate ? undefined : unarchive({ id })),
     remove: () => (pendingCreate ? undefined : remove({ id })),
   };
 }

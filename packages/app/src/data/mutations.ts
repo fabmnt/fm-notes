@@ -28,6 +28,7 @@ const ALL_ELEMENT_QUERIES: ElementListQuery[] = [
   api.elements.byNote as unknown as ElementListQuery,
   api.elements.byTag as unknown as ElementListQuery,
   api.elements.pending as unknown as ElementListQuery,
+  api.elements.archived as unknown as ElementListQuery,
   api.elements.search as unknown as ElementListQuery,
 ];
 
@@ -229,6 +230,7 @@ export const useAddTagByName = () =>
 
 export const useArchiveElement = () =>
   useMutation(api.elements.archive).withOptimisticUpdate((store, { id }) => {
+    const current = findElementInStore(store, id);
     removeFromQueries(
       store,
       [
@@ -241,6 +243,34 @@ export const useArchiveElement = () =>
     patchInQueries(store, [api.elements.byTag as unknown as ElementListQuery], id, (el) =>
       withOptimisticDerived(el, { status: "archived" }),
     );
+    const archivedList = store.getQuery(api.elements.archived, {});
+    if (archivedList && current && !archivedList.some((el) => el._id === id)) {
+      store.setQuery(api.elements.archived, {}, [
+        withOptimisticDerived(current, { status: "archived" }),
+        ...archivedList,
+      ]);
+    }
+  });
+
+export const useUnarchiveElement = () =>
+  useMutation(api.elements.unarchive).withOptimisticUpdate((store, { id }) => {
+    const current = findElementInStore(store, id);
+    removeFromQueries(
+      store,
+      [api.elements.archived as unknown as ElementListQuery],
+      (el) => el._id === id,
+    );
+    if (!current) return;
+    const restored = withOptimisticDerived(current, {
+      status: current.tagIds.length > 0 ? "organized" : "inbox",
+    });
+    patchInQueries(store, [api.elements.byTag as unknown as ElementListQuery], id, () => restored);
+    const byNote = store.getQuery(api.elements.byNote, { noteId: current.noteId });
+    if (byNote && !byNote.some((el) => el._id === id)) {
+      const next = [...byNote, restored].sort((a, b) => a.order - b.order);
+      store.setQuery(api.elements.byNote, { noteId: current.noteId }, next);
+    }
+    syncPendingList(store, restored);
   });
 
 export const useReorderElement = () =>

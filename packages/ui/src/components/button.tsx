@@ -1,10 +1,12 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "../cn";
 
-type Variant = "primary" | "ghost" | "outline";
+type Variant = "primary" | "secondary" | "ghost" | "outline";
 
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-white hover:opacity-90",
+  secondary:
+    "border border-border bg-surface-elevated text-ink shadow-xs hover:bg-surface dark:hover:bg-surface-elevated/80",
   ghost: "hover:bg-surface-muted",
   outline: "border border-border hover:bg-surface-muted",
 };

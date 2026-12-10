@@ -1,6 +1,6 @@
 import { createId } from "../models/common";
 import type { PayloadOf } from "../models/element";
-import { imageStorageIds } from "./rich-text";
+import { imageStorageIds, trimRichTextDoc } from "./rich-text";
 
 /** Payloads iniciales por tipo, usados al crear un elemento desde la barra de captura. */
 export const emptyPayload = {
@@ -61,5 +61,7 @@ export const payloadFromRichText = (
 ): PayloadOf<"text"> | PayloadOf<"link"> => {
   const value = plain.trim();
   const isOnlyUrl = URL_RE.test(value) && imageStorageIds(doc).length === 0;
-  return isOnlyUrl ? emptyPayload.link(value) : { kind: "text", doc, plain: value };
+  return isOnlyUrl
+    ? emptyPayload.link(value)
+    : { kind: "text", doc: trimRichTextDoc(doc), plain: value };
 };

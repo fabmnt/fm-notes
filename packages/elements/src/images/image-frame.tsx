@@ -1,17 +1,18 @@
-import { Dialog } from "@fm-notes/ui";
+import { cn, Dialog } from "@fm-notes/ui";
 import { X } from "lucide-react";
 import { useState } from "react";
 
 interface ImageFrameProps {
   src: string | null;
   alt: string;
+  selected?: boolean;
 }
 
 /**
  * Presentación única de imágenes dentro de cualquier elemento: centrada, con el mismo
  * alto máximo y sin desbordar el ancho. Al pulsarla se abre a tamaño real.
  */
-export function ImageFrame({ src, alt }: ImageFrameProps) {
+export function ImageFrame({ src, alt, selected = false }: ImageFrameProps) {
   const [open, setOpen] = useState(false);
 
   if (!src) {
@@ -29,7 +30,10 @@ export function ImageFrame({ src, alt }: ImageFrameProps) {
         title="Ver a tamaño real"
         aria-label={alt ? `Ver imagen a tamaño real: ${alt}` : "Ver imagen a tamaño real"}
         onClick={() => setOpen(true)}
-        className="cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-accent"
+        className={cn(
+          "cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          selected && "ring-2 ring-accent/60 ring-offset-2 ring-offset-surface",
+        )}
       >
         <img
           src={src}

@@ -1,7 +1,7 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
+import { ArchivedPage } from "./features/archive/archived-page";
 import { HomePage } from "./features/notes/home-page";
 import { NotePage } from "./features/notes/note-page";
-import { SearchPage } from "./features/search/search-page";
 import { TagPage } from "./features/tags/tag-page";
 import { TasksPage } from "./features/tasks/tasks-page";
 import { AppShell } from "./layout/app-shell";
@@ -14,7 +14,8 @@ export const routes: RouteObject[] = [
       { path: "notes/:noteId", element: <NotePage /> },
       { path: "tags/:tagId", element: <TagPage /> },
       { path: "tasks", element: <TasksPage /> },
-      { path: "search", element: <SearchPage /> },
+      { path: "archived", element: <ArchivedPage /> },
+      { path: "search", element: <Navigate to="/" replace /> },
     ],
   },
 ];

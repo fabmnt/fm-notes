@@ -20,6 +20,25 @@
   --radius-card: 0.75rem;
 }
 
+/* Los componentes de shadcn comparten los colores existentes de la aplicación. */
+@theme inline {
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface-elevated);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-surface-elevated);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: white;
+  --color-secondary: var(--color-surface-elevated);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-surface-muted);
+  --color-muted-foreground: var(--color-ink-muted);
+  --color-accent-foreground: var(--color-ink);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-accent);
+}
+
 @layer base {
   :root {
     color-scheme: light;

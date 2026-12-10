@@ -101,6 +101,10 @@ packages/
 
 Reglas de dependencia: `core` no depende de ningún paquete interno; `backend` usa `core` para validar y derivar campos; `elements` no conoce Convex (recibe `ElementLike`); `app` habla con Convex mediante `api` de `@fm-notes/backend`; las `apps/*` solo ensamblan.
 
+### Componentes de UI
+
+`packages/ui` usa componentes de shadcn/ui con Base UI y mantiene los tokens de diseño de la aplicación. Para incorporar un componente, ejecuta `pnpm dlx shadcn@latest add <componente>` desde `packages/ui` y adapta sus estilos a esos tokens antes de usarlo. En particular, `accent` es el color principal de FM Notes, mientras que en shadcn suele representar un fondo interactivo suave; usa `surface-muted` cuando corresponda. Revisa los archivos existentes antes de aceptar sobrescrituras del CLI.
+
 ### Añadir un tipo de elemento
 
 1. Validador del payload en `packages/core/src/models/element.ts` y añadirlo a `elementPayload`.

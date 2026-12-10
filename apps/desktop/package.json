@@ -15,7 +15,8 @@
     "preview": "pnpm ensure-display && pnpm ensure-electron && electron-vite preview",
     "package": "pnpm ensure-electron && electron-vite build && electron-builder --dir",
     "dist": "pnpm ensure-electron && electron-vite build && electron-builder",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@fm-notes/app": "workspace:*",
@@ -34,7 +35,8 @@
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
     "electron-updater": "^6.8.12"

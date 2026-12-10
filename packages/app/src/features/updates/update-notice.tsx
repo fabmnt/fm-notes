@@ -23,6 +23,14 @@ export function UpdateNotice() {
         <div>
           <p className="text-sm font-medium">{readyTitle(status)}</p>
           <p className="text-xs text-ink-muted">{readyHint(status)}</p>
+          {status.installError && (
+            <details className="mt-1 text-xs text-ink-muted">
+              <summary className="cursor-pointer select-none hover:text-ink">Ver detalle</summary>
+              <p className="mt-1 break-words rounded bg-surface-muted px-2 py-1 font-mono text-[11px]">
+                {status.installError}
+              </p>
+            </details>
+          )}
         </div>
         <ApplyUpdateControl applyMode={status.applyMode} />
       </div>

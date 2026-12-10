@@ -26,6 +26,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ExpandedElementDialog } from "./expanded-element-dialog";
+import { TagPickerInput } from "./tag-picker-input";
 import { useElementActions } from "./use-element-actions";
 
 export interface DragHandleProps {
@@ -67,7 +68,6 @@ export function ElementCard({
 }: Props) {
   const def = getElementDefinition(element.payload.kind);
   const actions = useElementActions(element);
-  const [tagDraft, setTagDraft] = useState("");
   const [showTagInput, setShowTagInput] = useState(false);
   const [menuState, setMenuState] = useState<MenuState>(null);
   const [expanded, setExpanded] = useState(false);
@@ -134,14 +134,6 @@ export function ElementCard({
       onRemove={actions.remove}
     />
   ) : null;
-
-  const submitTag = () => {
-    const v = tagDraft.trim();
-    if (!v) return;
-    actions.addTagByName(v);
-    setTagDraft("");
-    setShowTagInput(false);
-  };
 
   if (variant === "note") {
     const hasMeta = Boolean(element.action) || elTags.length > 0;
@@ -215,31 +207,15 @@ export function ElementCard({
                   </Chip>
                 ))}
                 {showTagInput && (
-                  <form
-                    className="flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs text-ink-muted"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      submitTag();
-                    }}
-                  >
-                    <Hash className="size-3" />
-                    <input
-                      ref={tagInputRef}
-                      value={tagDraft}
-                      onChange={(e) => setTagDraft(e.target.value)}
-                      onBlur={() => {
-                        if (!tagDraft.trim()) setShowTagInput(false);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") {
-                          setTagDraft("");
-                          setShowTagInput(false);
-                        }
-                      }}
-                      placeholder="etiqueta"
-                      className="w-28 bg-transparent text-ink outline-none"
-                    />
-                  </form>
+                  <TagPickerInput
+                    allTags={tags}
+                    assignedTagIds={element.tagIds}
+                    inputRef={tagInputRef}
+                    pill
+                    onSelectExisting={(tagId) => actions.toggleTag(tagId)}
+                    onAddByName={(name) => actions.addTagByName(name)}
+                    onDismiss={() => setShowTagInput(false)}
+                  />
                 )}
               </footer>
             )}
@@ -355,21 +331,12 @@ export function ElementCard({
             </Chip>
           ))}
           {!isArchived && (
-            <form
-              className="flex items-center gap-1 text-xs text-ink-muted"
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitTag();
-              }}
-            >
-              <Hash className="size-3" />
-              <input
-                value={tagDraft}
-                onChange={(e) => setTagDraft(e.target.value)}
-                placeholder="etiqueta"
-                className="w-28 bg-transparent outline-none"
-              />
-            </form>
+            <TagPickerInput
+              allTags={tags}
+              assignedTagIds={element.tagIds}
+              onSelectExisting={(tagId) => actions.toggleTag(tagId)}
+              onAddByName={(name) => actions.addTagByName(name)}
+            />
           )}
         </footer>
         {menuPopover}

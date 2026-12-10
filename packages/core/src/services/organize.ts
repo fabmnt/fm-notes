@@ -11,6 +11,17 @@ export function deriveStatus(el: Organizable): ElementStatus {
   return el.tagIds.length > 0 ? "organized" : "inbox";
 }
 
+/** ¿Cuenta como tarea? Cualquier elemento marcado como tarea o una lista de tareas. */
+export function isElementTask(el: { action: ElementAction; payload: ElementPayload }): boolean {
+  return el.action !== null || el.payload.kind === "todo";
+}
+
+/** ¿Tiene trabajo abierto sin importar si está archivado? */
+export function hasPendingWork(el: { action: ElementAction; payload: ElementPayload }): boolean {
+  if (el.action && !el.action.done) return true;
+  return el.payload.kind === "todo" && el.payload.items.some((i) => !i.done);
+}
+
 /** ¿Cuenta como pendiente? Un to-do con ítems abiertos o un elemento marcado como tarea. */
 export function isPending(el: {
   status: ElementStatus;
@@ -18,8 +29,7 @@ export function isPending(el: {
   payload: ElementPayload;
 }): boolean {
   if (el.status === "archived") return false;
-  if (el.action && !el.action.done) return true;
-  return el.payload.kind === "todo" && el.payload.items.some((i) => !i.done);
+  return hasPendingWork(el);
 }
 
 /** Alterna un id en una lista sin duplicados. */

@@ -1,9 +1,32 @@
-import { elementPayload, orderBetween, pickColor, toggleIn } from "@fm-notes/core";
+import {
+  elementPayload,
+  isElementTask,
+  normalizeTagName,
+  orderBetween,
+  pickColor,
+  toggleIn,
+} from "@fm-notes/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  internalMutation,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
 import { deleteElement, patchElement, presentAll, withDerived } from "./lib/elements";
+
+async function excludeArchivedNotes(ctx: QueryCtx, els: Doc<"elements">[]) {
+  const uniqueNoteIds = [...new Set(els.map((el) => el.noteId))];
+  const notes = await Promise.all(uniqueNoteIds.map((id) => ctx.db.get(id)));
+  const activeNoteIds = new Set<Id<"notes">>();
+  for (const note of notes) {
+    if (note && !note.archived) activeNoteIds.add(note._id);
+  }
+  return els.filter((el) => activeNoteIds.has(el.noteId));
+}
 
 // ---------- Consultas (reactivas: los clientes se actualizan solos) ----------
 
@@ -28,11 +51,10 @@ export const byTag = query({
       .query("elementTags")
       .withIndex("by_tag", (q) => q.eq("tagId", tagId))
       .collect();
-    const els = await Promise.all(links.map((l) => ctx.db.get(l.elementId)));
-    return presentAll(
-      ctx,
-      els.filter((e) => e !== null),
+    const els = (await Promise.all(links.map((l) => ctx.db.get(l.elementId)))).filter(
+      (e): e is Doc<"elements"> => e !== null && e.status !== "archived",
     );
+    return presentAll(ctx, await excludeArchivedNotes(ctx, els));
   },
 });
 
@@ -46,6 +68,30 @@ export const pending = query({
       .order("desc")
       .collect();
     return presentAll(ctx, els);
+  },
+});
+
+/** Todas las tareas activas (pendientes y finalizadas), ordenadas por actividad reciente. */
+export const tasks = query({
+  args: {},
+  handler: async (ctx) => {
+    const [inbox, organized] = await Promise.all([
+      ctx.db
+        .query("elements")
+        .withIndex("by_status_updated", (q) => q.eq("status", "inbox"))
+        .order("desc")
+        .take(200),
+      ctx.db
+        .query("elements")
+        .withIndex("by_status_updated", (q) => q.eq("status", "organized"))
+        .order("desc")
+        .take(200),
+    ]);
+    const combined = [...inbox, ...organized]
+      .filter((el) => isElementTask(el))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 200);
+    return presentAll(ctx, combined);
   },
 });
 
@@ -71,10 +117,11 @@ export const search = query({
       .query("elements")
       .withSearchIndex("search_text", (s) => s.search("searchText", q))
       .take(50);
-    return presentAll(
+    const active = await excludeArchivedNotes(
       ctx,
       els.filter((e) => e.status !== "archived"),
     );
+    return presentAll(ctx, active);
   },
 });
 
@@ -157,16 +204,15 @@ export const toggleTag = mutation({
   handler: (ctx, { id, tagId }) => setTag(ctx, id, tagId),
 });
 
-/** Asigna una etiqueta por nombre, creándola si no existe. */
+/** Asigna una etiqueta por nombre, creándola si no existe (comparación sin distinguir mayúsculas). */
 export const addTagByName = mutation({
   args: { id: v.id("elements"), name: v.string() },
   handler: async (ctx, { id, name }) => {
-    const clean = name.trim().replace(/^#/, "");
+    const clean = normalizeTagName(name);
     if (!clean) return;
-    const existing = await ctx.db
-      .query("tags")
-      .withIndex("by_name", (q) => q.eq("name", clean))
-      .first();
+    const lower = clean.toLowerCase();
+    const allTags = await ctx.db.query("tags").withIndex("by_name").collect();
+    const existing = allTags.find((t) => t.name.toLowerCase() === lower);
     const tagId =
       existing?._id ?? (await ctx.db.insert("tags", { name: clean, color: pickColor(clean) }));
     const el = await ctx.db.get(id);

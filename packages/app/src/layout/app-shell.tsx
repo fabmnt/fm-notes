@@ -1,8 +1,9 @@
 import { cn } from "@fm-notes/ui";
-import { CheckSquare, Home, Menu, PlusCircle, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Home, Menu, PlusCircle, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import { useCreateNote } from "../data/mutations";
+import { MainScrollProvider } from "../data/scroll-memory";
 import { SearchDialog } from "../features/search/search-dialog";
 import { UpdateNotice } from "../features/updates/update-notice";
 import { Sidebar } from "./sidebar";
@@ -11,6 +12,9 @@ import { ViewErrorBoundary } from "./view-error-boundary";
 export function AppShell() {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [creatingNote, setCreatingNote] = useState(false);
+  const creatingNoteRef = useRef(false);
+  const mainRef = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const isNote = useMatch("/notes/:noteId") !== null;
@@ -35,9 +39,17 @@ export function AppShell() {
   }, []);
 
   const newNote = async () => {
-    const id = await createNote({});
-    closeNav();
-    navigate(`/notes/${id}`);
+    if (creatingNoteRef.current) return;
+    creatingNoteRef.current = true;
+    setCreatingNote(true);
+    try {
+      const id = await createNote({});
+      closeNav();
+      navigate(`/notes/${id}`);
+    } finally {
+      creatingNoteRef.current = false;
+      setCreatingNote(false);
+    }
   };
 
   return (
@@ -53,14 +65,17 @@ export function AppShell() {
       )}
       <div className="relative flex min-w-0 flex-1 flex-col">
         <main
+          ref={mainRef}
           className={cn(
             "min-h-0 flex-1",
             isNote ? "overflow-hidden" : "overflow-y-auto [scrollbar-gutter:stable_both-edges]",
           )}
         >
-          <ViewErrorBoundary key={location.key}>
-            <Outlet />
-          </ViewErrorBoundary>
+          <MainScrollProvider value={mainRef}>
+            <ViewErrorBoundary key={location.pathname}>
+              <Outlet />
+            </ViewErrorBoundary>
+          </MainScrollProvider>
         </main>
         <UpdateNotice />
         <nav
@@ -109,26 +124,12 @@ export function AppShell() {
             <span>Buscar</span>
           </button>
 
-          <NavLink
-            to="/tasks"
-            end
-            onClick={closeNav}
-            className={({ isActive }) =>
-              cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium transition",
-                isActive && !isNavOpen ? "text-accent" : "text-ink-muted hover:text-ink",
-              )
-            }
-          >
-            <CheckSquare className="size-5" />
-            <span>Pendientes</span>
-          </NavLink>
-
           <button
             type="button"
+            disabled={creatingNote}
             onClick={newNote}
             aria-label="Nueva nota"
-            className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium text-ink-muted transition hover:text-ink"
+            className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium text-ink-muted transition hover:text-ink disabled:opacity-50"
           >
             <PlusCircle className="size-5" />
             <span>Nueva</span>

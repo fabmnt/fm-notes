@@ -3,7 +3,9 @@ import {
   createId,
   deriveStatus,
   type ElementPayload,
+  isElementTask,
   isPending,
+  normalizeTagName,
   orderBetween,
   pickColor,
   searchableText,
@@ -28,6 +30,7 @@ const ALL_ELEMENT_QUERIES: ElementListQuery[] = [
   api.elements.byNote as unknown as ElementListQuery,
   api.elements.byTag as unknown as ElementListQuery,
   api.elements.pending as unknown as ElementListQuery,
+  api.elements.tasks as unknown as ElementListQuery,
   api.elements.archived as unknown as ElementListQuery,
   api.elements.search as unknown as ElementListQuery,
 ];
@@ -97,18 +100,34 @@ function withOptimisticDerived(el: ElementView, patch: Partial<ElementView>): El
   };
 }
 
-function syncPendingList(store: OptimisticLocalStore, el: ElementView) {
+function syncTaskLists(store: OptimisticLocalStore, el: ElementView) {
   const pending = store.getQuery(api.elements.pending, {});
-  if (!pending) return;
-  const exists = pending.some((item) => item._id === el._id);
-  if (el.pending && !exists) {
-    store.setQuery(api.elements.pending, {}, [el, ...pending]);
-  } else if (!el.pending && exists) {
-    store.setQuery(
-      api.elements.pending,
-      {},
-      pending.filter((item) => item._id !== el._id),
-    );
+  if (pending) {
+    const exists = pending.some((item) => item._id === el._id);
+    if (el.pending && !exists) {
+      store.setQuery(api.elements.pending, {}, [el, ...pending]);
+    } else if (!el.pending && exists) {
+      store.setQuery(
+        api.elements.pending,
+        {},
+        pending.filter((item) => item._id !== el._id),
+      );
+    }
+  }
+
+  const tasks = store.getQuery(api.elements.tasks, {});
+  if (tasks) {
+    const shouldBeInTasks = el.status !== "archived" && isElementTask(el);
+    const exists = tasks.some((item) => item._id === el._id);
+    if (shouldBeInTasks && !exists) {
+      store.setQuery(api.elements.tasks, {}, [el, ...tasks]);
+    } else if (!shouldBeInTasks && exists) {
+      store.setQuery(
+        api.elements.tasks,
+        {},
+        tasks.filter((item) => item._id !== el._id),
+      );
+    }
   }
 }
 
@@ -150,7 +169,7 @@ export const useCreateElement = () =>
     if (list !== undefined) {
       store.setQuery(api.elements.byNote, { noteId }, [...list, optimistic]);
     }
-    syncPendingList(store, optimistic);
+    syncTaskLists(store, optimistic);
     touchNoteUpdatedAt(store, noteId, now);
   });
 
@@ -159,7 +178,7 @@ export const useUpdatePayload = () =>
     const updated = patchInQueries(store, ALL_ELEMENT_QUERIES, id, (el) =>
       withOptimisticDerived(el, { payload: payload as ElementPayload }),
     );
-    if (updated) syncPendingList(store, updated);
+    if (updated) syncTaskLists(store, updated);
   });
 
 export const useCompleteTask = () =>
@@ -167,7 +186,7 @@ export const useCompleteTask = () =>
     const updated = patchInQueries(store, ALL_ELEMENT_QUERIES, id, (el) =>
       el.action ? withOptimisticDerived(el, { action: { ...el.action, done } }) : el,
     );
-    if (updated) syncPendingList(store, updated);
+    if (updated) syncTaskLists(store, updated);
   });
 
 export const useToggleTask = () =>
@@ -175,7 +194,7 @@ export const useToggleTask = () =>
     const updated = patchInQueries(store, ALL_ELEMENT_QUERIES, id, (el) =>
       withOptimisticDerived(el, { action: el.action ? null : { done: false, dueAt: null } }),
     );
-    if (updated) syncPendingList(store, updated);
+    if (updated) syncTaskLists(store, updated);
   });
 
 export const useToggleTag = () =>
@@ -199,10 +218,11 @@ export const useToggleTag = () =>
 
 export const useAddTagByName = () =>
   useMutation(api.elements.addTagByName).withOptimisticUpdate((store, { id, name }) => {
-    const clean = name.trim().replace(/^#/, "");
+    const clean = normalizeTagName(name);
     if (!clean) return;
+    const lower = clean.toLowerCase();
     const tags = store.getQuery(api.tags.list, {});
-    const existing = tags?.find((t) => t.name === clean);
+    const existing = tags?.find((t) => t.name.toLowerCase() === lower);
     const tagId = existing?._id ?? (createId(`${OPTIMISTIC_PREFIX}tag`) as Id<"tags">);
     if (!existing && tags !== undefined) {
       const newTag: Doc<"tags"> = {
@@ -236,6 +256,7 @@ export const useArchiveElement = () =>
       [
         api.elements.byNote as unknown as ElementListQuery,
         api.elements.pending as unknown as ElementListQuery,
+        api.elements.tasks as unknown as ElementListQuery,
         api.elements.search as unknown as ElementListQuery,
       ],
       (el) => el._id === id,
@@ -270,7 +291,7 @@ export const useUnarchiveElement = () =>
       const next = [...byNote, restored].sort((a, b) => a.order - b.order);
       store.setQuery(api.elements.byNote, { noteId: current.noteId }, next);
     }
-    syncPendingList(store, restored);
+    syncTaskLists(store, restored);
   });
 
 export const useReorderElement = () =>
@@ -331,6 +352,7 @@ export const useCreateNote = () =>
       title,
       pinned: false,
       archived: false,
+      done: false,
       updatedAt: now,
     };
     store.setQuery(api.notes.list, {}, [optimistic, ...list]);
@@ -350,20 +372,66 @@ export const useRenameNote = () =>
           .map((n) => (n._id === id ? { ...n, title, updatedAt: now } : n))
           .sort((a, b) => b.updatedAt - a.updatedAt),
       );
+    const archivedList = store.getQuery(api.notes.archived, {});
+    if (archivedList)
+      store.setQuery(
+        api.notes.archived,
+        {},
+        archivedList
+          .map((n) => (n._id === id ? { ...n, title, updatedAt: now } : n))
+          .sort((a, b) => b.updatedAt - a.updatedAt),
+      );
+  });
+
+export const useSetNoteDone = () =>
+  useMutation(api.notes.setDone).withOptimisticUpdate((store, { id, done }) => {
+    const now = Date.now();
+    const note = store.getQuery(api.notes.get, { id });
+    if (note) store.setQuery(api.notes.get, { id }, { ...note, done, updatedAt: now });
+    const list = store.getQuery(api.notes.list, {});
+    if (list) {
+      store.setQuery(
+        api.notes.list,
+        {},
+        list.map((n) => (n._id === id ? { ...n, done, updatedAt: now } : n)),
+      );
+    }
+    const archivedList = store.getQuery(api.notes.archived, {});
+    if (archivedList) {
+      store.setQuery(
+        api.notes.archived,
+        {},
+        archivedList.map((n) => (n._id === id ? { ...n, done, updatedAt: now } : n)),
+      );
+    }
   });
 
 export const useSetNoteArchived = () =>
   useMutation(api.notes.setArchived).withOptimisticUpdate((store, { id, archived }) => {
     const now = Date.now();
     const note = store.getQuery(api.notes.get, { id });
-    if (note) store.setQuery(api.notes.get, { id }, { ...note, archived, updatedAt: now });
     const list = store.getQuery(api.notes.list, {});
-    if (list && archived) {
-      store.setQuery(
-        api.notes.list,
-        {},
-        list.filter((n) => n._id !== id),
-      );
+    const archivedList = store.getQuery(api.notes.archived, {});
+    const current =
+      note ?? list?.find((n) => n._id === id) ?? archivedList?.find((n) => n._id === id);
+
+    if (note) store.setQuery(api.notes.get, { id }, { ...note, archived, updatedAt: now });
+    if (!current) return;
+    const updated = { ...current, archived, updatedAt: now };
+
+    if (list) {
+      const next = archived
+        ? list.filter((n) => n._id !== id)
+        : [updated, ...list.filter((n) => n._id !== id)].sort((a, b) => b.updatedAt - a.updatedAt);
+      store.setQuery(api.notes.list, {}, next);
+    }
+    if (archivedList) {
+      const next = archived
+        ? [updated, ...archivedList.filter((n) => n._id !== id)].sort(
+            (a, b) => b.updatedAt - a.updatedAt,
+          )
+        : archivedList.filter((n) => n._id !== id);
+      store.setQuery(api.notes.archived, {}, next);
     }
   });
 
@@ -379,7 +447,81 @@ export const useRemoveNote = () =>
         list.filter((n) => n._id !== id),
       );
     }
+    const archivedList = store.getQuery(api.notes.archived, {});
+    if (archivedList) {
+      store.setQuery(
+        api.notes.archived,
+        {},
+        archivedList.filter((n) => n._id !== id),
+      );
+    }
     const byNote = store.getQuery(api.elements.byNote, { noteId: id });
     if (byNote !== undefined) store.setQuery(api.elements.byNote, { noteId: id }, []);
     removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el.noteId === id);
+  });
+
+// ---------- Mutaciones sobre etiquetas ----------
+
+export const useCreateTag = () =>
+  useMutation(api.tags.create).withOptimisticUpdate((store, { name, color }) => {
+    const clean = normalizeTagName(name);
+    if (!clean) return;
+    const lower = clean.toLowerCase();
+    const tags = store.getQuery(api.tags.list, {});
+    if (!tags || tags.some((t) => t.name.toLowerCase() === lower)) return;
+    const optimistic: Doc<"tags"> = {
+      _id: createId(`${OPTIMISTIC_PREFIX}tag`) as Id<"tags">,
+      _creationTime: Date.now(),
+      name: clean,
+      color: color?.trim() || pickColor(clean),
+    };
+    store.setQuery(
+      api.tags.list,
+      {},
+      [...tags, optimistic].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  });
+
+export const useUpdateTag = () =>
+  useMutation(api.tags.update).withOptimisticUpdate((store, { id, name, color }) => {
+    const clean = normalizeTagName(name);
+    if (!clean) return;
+    const lower = clean.toLowerCase();
+    const tags = store.getQuery(api.tags.list, {});
+    if (!tags) return;
+    if (tags.some((t) => t.name.toLowerCase() === lower && t._id !== id)) return;
+    store.setQuery(
+      api.tags.list,
+      {},
+      tags
+        .map((t) => (t._id === id ? { ...t, name: clean, color: color.trim() || t.color } : t))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  });
+
+export const useRemoveTag = () =>
+  useMutation(api.tags.remove).withOptimisticUpdate((store, { id }) => {
+    const tags = store.getQuery(api.tags.list, {});
+    if (tags) {
+      store.setQuery(
+        api.tags.list,
+        {},
+        tags.filter((t) => t._id !== id),
+      );
+    }
+    for (const query of ALL_ELEMENT_QUERIES) {
+      for (const { args, value } of store.getAllQueries(query)) {
+        const list = value as ElementView[] | undefined;
+        if (!list) continue;
+        let changed = false;
+        const next = list.map((el) => {
+          if (!el.tagIds.includes(id)) return el;
+          changed = true;
+          return withOptimisticDerived(el, { tagIds: el.tagIds.filter((x) => x !== id) });
+        });
+        if (changed) store.setQuery(query, args, next as never);
+      }
+    }
+    const byTag = store.getQuery(api.elements.byTag, { tagId: id });
+    if (byTag !== undefined) store.setQuery(api.elements.byTag, { tagId: id }, []);
   });

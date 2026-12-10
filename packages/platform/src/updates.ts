@@ -3,7 +3,12 @@ export type UpdateApplyMode =
   /** Web: recargar la página carga el despliegue nuevo. */
   | "reload"
   /** Escritorio: la versión ya está descargada y se instala al reiniciar. */
-  | "restart";
+  | "restart"
+  /**
+   * Escritorio en Linux con `NoNewPrivs` activo: la sesión actual no puede elevar
+   * privilegios con `pkexec`, así que el usuario debe cerrar y volver a abrir la app.
+   */
+  | "manual-restart";
 
 /** Estado de la actualización de la app, igual en web y escritorio. */
 export type UpdateStatus =

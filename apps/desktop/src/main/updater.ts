@@ -8,19 +8,20 @@ import {
   createUpdaterFileLogger,
   hasProcessNoNewPrivs,
   isLinuxPackageInstall,
+  type UpdaterLogger,
 } from "./updater-controller";
 
 const { autoUpdater } = electronUpdater;
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
-function relaunchWithoutNoNewPrivs() {
+function relaunchWithoutNoNewPrivs(logger: UpdaterLogger) {
   const child = spawn(process.execPath, process.argv.slice(1), {
     detached: true,
     stdio: "ignore",
   });
-  child.on("error", () => {
-    // Si falla el relanzamiento al salir, no bloquear el cierre.
+  child.on("error", (error) => {
+    logger.error(error);
   });
   child.unref();
 }
@@ -55,7 +56,8 @@ export function setupAutoUpdates() {
     onQuit(listener) {
       app.once("quit", listener);
     },
-    relaunch: relaunchWithoutNoNewPrivs,
+    quit: () => app.quit(),
+    relaunch: () => relaunchWithoutNoNewPrivs(logger),
     logger,
   });
 

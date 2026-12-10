@@ -42,6 +42,7 @@ export interface UpdaterControllerDeps {
   onSnapshot: (snapshot: UpdateSnapshot) => void;
   onBeforeQuitForUpdate: () => void;
   onQuit: (listener: () => void) => void;
+  quit: () => void;
   relaunch: () => void;
   logger?: UpdaterLogger;
 }
@@ -149,11 +150,14 @@ export function createUpdaterController({
   onSnapshot,
   onBeforeQuitForUpdate,
   onQuit,
+  quit,
   relaunch,
   logger,
 }: UpdaterControllerDeps) {
+  const cannotElevateOnLinux = () => usesLinuxPackageUpdater && hasNoNewPrivs();
+
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoInstallOnAppQuit = !cannotElevateOnLinux();
 
   const isActive = autoUpdater.isUpdaterActive();
   let snapshot: UpdateSnapshot = {
@@ -174,9 +178,15 @@ export function createUpdaterController({
   autoUpdater.on("download-progress", ({ percent }) =>
     setStatus({ state: "downloading", percent: Math.round(percent) }),
   );
-  autoUpdater.on("update-downloaded", ({ version }) =>
-    setStatus({ state: "ready", version, applyMode: "restart" }),
-  );
+  autoUpdater.on("update-downloaded", ({ version }) => {
+    if (cannotElevateOnLinux()) {
+      autoUpdater.autoInstallOnAppQuit = false;
+      logger?.warn(NO_NEW_PRIVS_INSTALL_ERROR);
+      setStatus({ state: "ready", version, applyMode: "manual-restart" });
+      return;
+    }
+    setStatus({ state: "ready", version, applyMode: "restart" });
+  });
   autoUpdater.on("error", (error) => {
     logger?.error(error);
     const { status } = snapshot;
@@ -213,12 +223,19 @@ export function createUpdaterController({
 
   async function apply() {
     if (isInstalling || snapshot.status.state !== "ready") return;
-    if (usesLinuxPackageUpdater && hasNoNewPrivs()) {
-      logger?.error(NO_NEW_PRIVS_INSTALL_ERROR);
-      setStatus({ ...snapshot.status, installError: NO_NEW_PRIVS_INSTALL_ERROR });
+    isInstalling = true;
+    if (cannotElevateOnLinux()) {
+      autoUpdater.autoInstallOnAppQuit = false;
+      logger?.warn(NO_NEW_PRIVS_INSTALL_ERROR);
+      setStatus({
+        state: "ready",
+        version: snapshot.status.version,
+        applyMode: "manual-restart",
+      });
+      onBeforeQuitForUpdate();
+      quit();
       return;
     }
-    isInstalling = true;
     relaunchOnQuit = usesLinuxPackageUpdater;
     autoUpdater.quitAndInstall(true, !usesLinuxPackageUpdater);
   }

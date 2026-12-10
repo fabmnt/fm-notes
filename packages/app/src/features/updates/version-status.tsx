@@ -60,6 +60,7 @@ function statusText(status: UpdateStatus): string {
     case "downloading":
       return `Descargando actualización (${status.percent} %)`;
     case "ready":
+      if (status.applyMode === "manual-restart") return "Cierra y vuelve a abrir";
       return status.installError === undefined ? "Versión nueva lista" : "No se pudo instalar";
     case "error":
       return "No se pudo buscar actualizaciones";

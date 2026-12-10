@@ -41,6 +41,7 @@ function setupController({
   const snapshots: UpdateSnapshot[] = [];
   const quitListeners: Array<() => void> = [];
   const onBeforeQuitForUpdate = vi.fn();
+  const quit = vi.fn();
   const relaunch = vi.fn();
   const logger = {
     info: vi.fn(),
@@ -58,6 +59,7 @@ function setupController({
     onSnapshot: (snapshot) => snapshots.push(snapshot),
     onBeforeQuitForUpdate,
     onQuit: (listener) => quitListeners.push(listener),
+    quit,
     relaunch,
     logger,
   });
@@ -69,6 +71,7 @@ function setupController({
     snapshots,
     quitListeners,
     onBeforeQuitForUpdate,
+    quit,
     relaunch,
     logger,
   };
@@ -209,23 +212,41 @@ describe("createUpdaterController", () => {
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledTimes(2);
   });
 
-  it("en Linux .deb avisa sin llamar a quitAndInstall si NoNewPrivs está activo", async () => {
-    const { controller, autoUpdater, logger } = setupController({
+  it("en Linux .deb desactiva autoInstallOnAppQuit y pide cierre manual si NoNewPrivs está activo", async () => {
+    const {
+      controller,
+      autoUpdater,
+      onBeforeQuitForUpdate,
+      quit,
+      quitListeners,
+      relaunch,
+      logger,
+    } = setupController({
       usesLinuxPackageUpdater: true,
       hasNoNewPrivs: true,
     });
 
-    autoUpdater.emit("update-downloaded", { version: "0.2.10" });
-    await controller.apply();
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
 
-    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(NO_NEW_PRIVS_INSTALL_ERROR);
+    autoUpdater.emit("update-downloaded", { version: "0.2.10" });
     expect(controller.getSnapshot().status).toEqual({
       state: "ready",
       version: "0.2.10",
-      applyMode: "restart",
-      installError: NO_NEW_PRIVS_INSTALL_ERROR,
+      applyMode: "manual-restart",
     });
+
+    await controller.apply();
+    // Una segunda llamada concurrente mientras cierra debe ser idempotente.
+    await controller.apply();
+
+    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenCalledWith(NO_NEW_PRIVS_INSTALL_ERROR);
+    expect(onBeforeQuitForUpdate).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+    expect(quitListeners).toHaveLength(0);
+    expect(relaunch).not.toHaveBeenCalled();
   });
 
   it("en AppImage o Windows delega el relanzamiento a electron-updater", async () => {
@@ -234,7 +255,14 @@ describe("createUpdaterController", () => {
       hasNoNewPrivs: true,
     });
 
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(true);
+
     autoUpdater.emit("update-downloaded", { version: "0.2.10" });
+    expect(controller.getSnapshot().status).toEqual({
+      state: "ready",
+      version: "0.2.10",
+      applyMode: "restart",
+    });
     await controller.apply();
 
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);

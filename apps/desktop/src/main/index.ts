@@ -20,6 +20,7 @@ function createWindow() {
     },
   });
 
+  win.setMenuBarVisibility(false);
   win.once("ready-to-show", () => win.show());
 
   // Los enlaces que intentan abrir ventana nueva van al navegador del sistema.

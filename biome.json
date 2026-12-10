@@ -13,6 +13,7 @@
       "!**/release",
       "!**/.turbo",
       "!**/convex/_generated",
+      "!apps/mobile/android",
       "!.agents/skills",
       "!.claude/skills",
       "!skills-lock.json"

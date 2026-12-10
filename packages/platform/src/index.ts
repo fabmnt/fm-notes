@@ -11,11 +11,11 @@ export type {
 } from "./updates";
 
 /**
- * Lo que cambia entre navegador y Electron. Los datos NO pasan por aquí:
- * ambos entornos hablan directamente con Convex.
+ * Lo que cambia entre navegador, Electron y móvil (Capacitor). Los datos NO pasan por aquí:
+ * todos los entornos hablan directamente con Convex.
  */
 export interface Platform {
-  kind: "web" | "desktop";
+  kind: "web" | "desktop" | "mobile";
   /** Cómo se incrusta una web dentro de la app: iframe (limitado por X-Frame-Options) o webview nativo. */
   webEmbed: "iframe" | "webview";
   openExternal(url: string): Promise<void>;

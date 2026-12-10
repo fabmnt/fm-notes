@@ -1,0 +1,44 @@
+{
+  "name": "@fm-notes/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "App Android con Capacitor orientada a Google Play Store; monta @fm-notes/app con actualizaciones OTA.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5175",
+    "sync": "vite build && cap sync android",
+    "open:android": "cap open android",
+    "ota:bundle": "node scripts/package-ota-bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.2",
+    "@capgo/capacitor-updater": "^9.1.0",
+    "@fm-notes/app": "workspace:*",
+    "@fm-notes/platform": "workspace:*",
+    "@fm-notes/ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "@fm-notes/tsconfig": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

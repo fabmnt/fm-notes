@@ -1,0 +1,159 @@
+name: Android Play Store release
+
+# Genera el Android App Bundle (.aab) firmado para Google Play Store.
+# Se dispara con tags `android-v*` (cuando cambia código nativo o para el primer lanzamiento)
+# o de forma manual desde Actions.
+on:
+  push:
+    tags: ["android-v*"]
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "versionName de Play Store (vacío usa apps/mobile/native-version.json)"
+        required: false
+        type: string
+      version_code:
+        description: "versionCode entero creciente (vacío usa apps/mobile/native-version.json)"
+        required: false
+        type: string
+      track:
+        description: "Pista de Google Play Console"
+        required: false
+        default: internal
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      upload_to_play_store:
+        description: "Subir el .aab a Google Play Console (requiere PLAY_STORE_SERVICE_ACCOUNT_JSON)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play-store
+  cancel-in-progress: false
+
+jobs:
+  build-aab:
+    name: Build signed Android App Bundle
+    runs-on: ubuntu-latest
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Require Convex configuration
+        if: env.VITE_CONVEX_URL == '' || env.CONVEX_DEPLOY_KEY == ''
+        run: |
+          echo "::error::Set VITE_CONVEX_URL (variable) and CONVEX_DEPLOY_KEY (secret) before building for Play Store."
+          exit 1
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check client functions exist in production
+        run: node scripts/check-backend.mjs
+
+      - id: version
+        name: Resolve Android version
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const meta = JSON.parse(fs.readFileSync("apps/mobile/native-version.json", "utf8"));
+            const refTag = process.env.GITHUB_REF_TYPE === "tag"
+              ? process.env.GITHUB_REF_NAME.replace(/^android-v/, "")
+              : "";
+            const versionName = (process.env.INPUT_VERSION_NAME || refTag || meta.minNativeVersion).trim();
+            const versionCode = (process.env.INPUT_VERSION_CODE || String(meta.versionCode)).trim();
+            if (!/^\d+$/.test(versionCode)) {
+              throw new Error(`Invalid ANDROID_VERSION_CODE: ${versionCode}`);
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_name=${versionName}\nversion_code=${versionCode}\n`);
+          '
+
+      - name: Build and sync Capacitor Android
+        env:
+          VITE_MOBILE_VERSION: ${{ steps.version.outputs.version_name }}
+          VITE_MOBILE_NATIVE_VERSION: ${{ steps.version.outputs.version_name }}
+        run: pnpm --filter @fm-notes/mobile sync
+
+      - name: Require upload keystore when publishing to Play Console
+        if: >-
+          (github.event_name == 'push' || inputs.upload_to_play_store == true) &&
+          secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON != ''
+        env:
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          if [[ "$HAS_KEYSTORE" != "true" || "$HAS_KEYSTORE_PASS" != "true" || "$HAS_KEY_ALIAS" != "true" || "$HAS_KEY_PASS" != "true" ]]; then
+            echo "::error::Uploading to Google Play Console requires ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+
+      - name: Decode upload keystore
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+
+      - name: Build Android App Bundle (.aab)
+        working-directory: apps/mobile/android
+        env:
+          ANDROID_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && format('{0}/upload-keystore.jks', runner.temp) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fm-notes-android-${{ steps.version.outputs.version_name }}-${{ steps.version.outputs.version_code }}
+          if-no-files-found: error
+          path: |
+            apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+            apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
+
+      - name: Upload to Google Play Console
+        if: >-
+          (github.event_name == 'push' || inputs.upload_to_play_store == true) &&
+          secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+          packageName: com.fabmnt.fmnotes
+          releaseFiles: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          mappingFile: apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
+          track: ${{ inputs.track || 'internal' }}
+          status: completed

@@ -47,11 +47,12 @@ export function AppShell() {
         <button
           type="button"
           aria-label="Cerrar menú"
+          data-nav-backdrop="true"
           className="fixed inset-0 z-30 bg-black/40 md:hidden"
           onClick={closeNav}
         />
       )}
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <main
           className={cn(
             "min-h-0 flex-1",
@@ -65,7 +66,7 @@ export function AppShell() {
         <UpdateNotice />
         <nav
           aria-label="Navegación principal"
-          className="flex shrink-0 items-center justify-around border-t border-border bg-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
+          className="flex shrink-0 items-center justify-around border-t border-border bg-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden [[data-keyboard-open='true']_&]:hidden"
         >
           <button
             type="button"

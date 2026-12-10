@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Sistema de diseño: tokens Tailwind v4 y componentes primitivos sin lógica de negocio.",
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#lib/*": "./src/lib/*.ts",
+    "#hooks/*": "./src/hooks/*.ts",
+    "#cn": "./src/cn.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/globals.css"

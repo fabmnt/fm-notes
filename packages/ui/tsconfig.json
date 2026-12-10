@@ -1,7 +1,4 @@
 {
   "extends": "@fm-notes/tsconfig/react.json",
-  "compilerOptions": {
-    "paths": { "@/*": ["./src/*"] }
-  },
   "include": ["src"]
 }

@@ -1,5 +1,6 @@
 import { trimRichTextDoc } from "@fm-notes/core";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import { Type } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -9,6 +10,8 @@ import { ImageNode, insertImageFiles, splitImageFiles } from "../images/image-no
 import { ImageUrlsProvider } from "../images/image-urls";
 import { RichTextToolbar } from "../rich-text-toolbar";
 import type { ElementDefinition, ElementViewProps } from "../types";
+
+const TEXT_FORMAT_MENU = "textFormatMenu";
 
 /** Texto enriquecido que también puede contener imágenes, con texto arriba o abajo de ellas. */
 function TextView({ element, payload, onChange, expanded = false }: ElementViewProps<"text">) {
@@ -52,7 +55,9 @@ function TextView({ element, payload, onChange, expanded = false }: ElementViewP
     const onFocusOut = (event: FocusEvent) => {
       if (wrapper.contains(event.relatedTarget as Node | null)) return;
       const current = editorRef.current;
-      if (!dirtyRef.current || !current) return;
+      if (!current) return;
+      current.view.dispatch(current.state.tr.setMeta(TEXT_FORMAT_MENU, "hide"));
+      if (!dirtyRef.current) return;
       dirtyRef.current = false;
       const raw = current.getJSON();
       const trimmed = trimRichTextDoc(raw);
@@ -77,17 +82,32 @@ function TextView({ element, payload, onChange, expanded = false }: ElementViewP
     // Un backend anterior a las imágenes en texto no envía `fileUrls`: la web se despliega sola
     // en Vercel y Convex a mano, así que durante un rato pueden convivir versiones distintas.
     <ImageUrlsProvider urls={element.fileUrls ?? {}}>
-      <div ref={wrapperRef} className="group/editor flex flex-col">
+      <div ref={wrapperRef} className="relative">
         <EditorContent editor={editor} className="min-h-6" />
-        {/* Reserva el espacio de la barra y permite llegar a ella con Tab desde el editor. */}
-        <RichTextToolbar
-          editor={editor}
-          className={
-            expanded
-              ? "order-first mb-3 rounded-lg border border-border bg-surface-muted/70 px-1.5 py-1"
-              : "invisible order-first mb-2 gap-0 rounded-lg border border-border/80 bg-surface-elevated px-0.5 py-0.5 shadow-xs group-focus-within/editor:visible"
-          }
-        />
+        {editor && (
+          <BubbleMenu
+            editor={editor}
+            pluginKey={TEXT_FORMAT_MENU}
+            updateDelay={0}
+            // El área desplazable del diálogo puede recortar el menú encima de la selección.
+            options={
+              expanded
+                ? {
+                    strategy: "fixed",
+                    scrollTarget: wrapperRef.current?.parentElement ?? undefined,
+                  }
+                : undefined
+            }
+            className="z-30 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface-elevated p-1 shadow-md"
+            shouldShow={({ editor: current, element, view, state, from, to }) =>
+              current.isEditable &&
+              (view.hasFocus() || element.contains(document.activeElement)) &&
+              state.doc.textBetween(from, to).length > 0
+            }
+          >
+            <RichTextToolbar editor={editor} />
+          </BubbleMenu>
+        )}
       </div>
     </ImageUrlsProvider>
   );

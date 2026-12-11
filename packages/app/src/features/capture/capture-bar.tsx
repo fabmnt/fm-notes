@@ -1,8 +1,11 @@
 import type { Id } from "@fm-notes/backend";
 import { elementRegistry, RichTextPrompt, type RichTextPromptHandle } from "@fm-notes/elements";
 import { Button, cn } from "@fm-notes/ui";
-import { Paperclip, Square } from "lucide-react";
+import { AlertCircle, Paperclip, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { usePlatform } from "../../providers/platform";
+import { RecordAudioMenu } from "./record-audio-menu";
+import { useAudioInputDevices } from "./use-audio-devices";
 import { useCapture } from "./use-capture";
 import { useRecorder } from "./use-recorder";
 
@@ -16,12 +19,14 @@ interface CaptureBarProps {
  * opciones para otros tipos de elementos, adjuntar archivos o grabar audio.
  */
 export function CaptureBar({ noteId, onCaptured }: CaptureBarProps) {
+  const platform = usePlatform();
   const capture = useCapture(noteId);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const prompt = useRef<RichTextPromptHandle>(null);
-  const recorder = useRecorder((blob, ms) => {
-    void capture.audio(blob, ms);
+  const audioDevices = useAudioInputDevices();
+  const recorder = useRecorder(async (blob, ms) => {
+    await capture.audio(blob, ms);
     onCaptured?.();
   });
 
@@ -51,6 +56,24 @@ export function CaptureBar({ noteId, onCaptured }: CaptureBarProps) {
         prompt.current?.addFiles(e.dataTransfer.files);
       }}
     >
+      {recorder.error && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 border-b border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-600 dark:text-red-400"
+        >
+          <AlertCircle className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1">{recorder.error}</span>
+          <button
+            type="button"
+            onClick={recorder.clearError}
+            aria-label="Cerrar aviso de grabación"
+            className="shrink-0 rounded p-0.5 transition hover:bg-red-500/15"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
+
       <RichTextPrompt
         ref={prompt}
         onSubmit={(doc, plain) => {
@@ -83,21 +106,25 @@ export function CaptureBar({ noteId, onCaptured }: CaptureBarProps) {
             >
               <Paperclip className="size-3.5" /> Archivo
             </Button>
-            <Button
-              className="px-2 py-1 text-xs text-ink-muted hover:bg-surface hover:text-ink"
-              onClick={recorder.recording ? recorder.stop : recorder.start}
-              title={recorder.recording ? "Detener grabación" : "Grabar nota de voz"}
-            >
-              {recorder.recording ? (
-                <>
-                  <Square className="size-3.5 text-red-500" /> Detener
-                </>
-              ) : (
-                <>
-                  <elementRegistry.audio.icon className="size-3.5" /> Grabar
-                </>
-              )}
-            </Button>
+            <RecordAudioMenu
+              phase={recorder.phase}
+              mode={recorder.mode}
+              elapsedMs={recorder.elapsedMs}
+              platformKind={platform.kind}
+              supportsSystemAudio={platform.audioCapture.supportsSystemAudio}
+              devices={audioDevices.devices}
+              selectedDeviceId={audioDevices.selectedDeviceId}
+              needsMicPermission={audioDevices.needsPermission}
+              loadingDevices={audioDevices.loading}
+              micPermissionError={audioDevices.permissionError}
+              onSelectDevice={audioDevices.selectDevice}
+              onRefreshDevices={(opts) => void audioDevices.refresh(opts)}
+              onStart={(nextMode) =>
+                void recorder.start(nextMode, { deviceId: audioDevices.selectedDeviceId })
+              }
+              onStop={recorder.stop}
+              onCancel={recorder.cancel}
+            />
           </>
         }
       />

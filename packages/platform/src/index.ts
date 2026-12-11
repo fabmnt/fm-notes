@@ -1,6 +1,19 @@
+import type { AudioCapture } from "./audio-capture";
 import type { LeaveGuard } from "./leave-guard";
 import type { AppUpdater, UpdateSnapshot } from "./updates";
 
+export {
+  type AcquiredAudioSession,
+  type AudioCapture,
+  AudioCaptureError,
+  type AudioCaptureErrorCode,
+  type AudioInputDevice,
+  type AudioInputListResult,
+  type AudioRecordingMode,
+  createBrowserAudioCapture,
+  pickAudioMimeType,
+  toAudioCaptureError,
+} from "./audio-capture";
 export type { LeaveGuard } from "./leave-guard";
 export type {
   AppUpdater,
@@ -22,6 +35,8 @@ export interface Platform {
   updates: AppUpdater;
   /** Lo que debe terminar antes de recargar o cerrar la app. La app registra sus guardados aquí. */
   leaveGuard: LeaveGuard;
+  /** Captura de micrófono, audio de la PC o ambos mezclados. */
+  audioCapture: AudioCapture;
 }
 
 /** Canales IPC compartidos entre main y preload de Electron. */

@@ -1,3 +1,4 @@
+import { createBrowserAudioCapture } from "./audio-capture";
 import type { AppUpdater, DesktopBridge, Platform } from "./index";
 import { createLeaveGuard, type LeaveGuard } from "./leave-guard";
 import { createUpdateStore } from "./updates";
@@ -10,6 +11,8 @@ export function createDesktopPlatform(bridge: DesktopBridge): Platform {
     openExternal: (url) => bridge.openExternal(url),
     updates: createDesktopUpdater(bridge.updates, leaveGuard),
     leaveGuard,
+    // Electron resuelve getDisplayMedia con loopback desde el proceso main sin selector de pantalla.
+    audioCapture: createBrowserAudioCapture({ supportsSystemAudio: true }),
   };
 }
 

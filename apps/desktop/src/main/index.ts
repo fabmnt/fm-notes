@@ -1,7 +1,10 @@
 import { join } from "node:path";
 import { IPC } from "@fm-notes/platform";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { configureAudioCaptureSwitches, setupSystemAudioCapture } from "./audio-capture";
 import { setupAutoUpdates } from "./updater";
+
+configureAudioCaptureSwitches();
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -51,6 +54,7 @@ ipcMain.handle(IPC.openExternal, (_e, url: string) => {
 });
 
 app.whenReady().then(() => {
+  setupSystemAudioCapture();
   setupAutoUpdates();
   createWindow();
 });

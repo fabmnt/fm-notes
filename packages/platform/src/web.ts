@@ -1,3 +1,4 @@
+import { createBrowserAudioCapture } from "./audio-capture";
 import type { Platform } from "./index";
 import { createLeaveGuard } from "./leave-guard";
 import { createWebUpdater } from "./web-updater";
@@ -19,5 +20,6 @@ export function createWebPlatform({ buildId }: WebPlatformOptions): Platform {
     },
     updates: createWebUpdater({ buildId, leaveGuard }),
     leaveGuard,
+    audioCapture: createBrowserAudioCapture(),
   };
 }

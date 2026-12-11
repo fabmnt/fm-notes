@@ -52,7 +52,13 @@ export function useCapture(noteId: Id<"notes">) {
       const storageId = await upload(blob);
       return create({
         noteId,
-        payload: { kind: "audio", storageId, mimeType: blob.type, durationMs, transcript: null },
+        payload: {
+          kind: "audio",
+          storageId,
+          mimeType: blob.type || "audio/webm",
+          durationMs,
+          transcript: null,
+        },
       });
     },
   };

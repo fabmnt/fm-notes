@@ -13,6 +13,7 @@ function createWindow() {
     minWidth: 800,
     minHeight: 560,
     title: "FM Notes",
+    icon: join(app.getAppPath(), "build/icon.png"),
     show: false,
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/index.mjs"),

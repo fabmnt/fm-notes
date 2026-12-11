@@ -1,14 +1,16 @@
 import { api, type Id } from "@fm-notes/backend";
-import { getNoteState } from "@fm-notes/core";
+import { getNoteState, TRASH_RETENTION_DAYS } from "@fm-notes/core";
 import { Button, cn } from "@fm-notes/ui";
 import { useQuery } from "convex/react";
-import { Archive, ArchiveRestore, Circle, CircleCheck, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Circle, CircleCheck, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import {
   isOptimisticId,
   useRemoveNote,
   useRenameNote,
+  useRestoreNote,
   useSetNoteArchived,
   useSetNoteDone,
 } from "../../data/mutations";
@@ -31,8 +33,9 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
   const setNoteDone = useSetNoteDone();
   const setNoteArchived = useSetNoteArchived();
   const removeNote = useRemoveNote();
+  const restoreNote = useRestoreNote();
 
-  const [confirmDeleteId, setConfirmDeleteId] = useState<Id<"notes"> | null>(null);
+  const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const shouldScrollRef = useRef(false);
 
@@ -50,24 +53,24 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
   }, [elementCount, noteId]);
 
   const title = note?.title ?? notes.find((item) => item._id === noteId)?.title ?? "";
-  const confirmDelete = confirmDeleteId === noteId;
   const optimistic = isOptimisticId(noteId);
   const noteState = note ? getNoteState(note) : "pending";
+  const isTrashed = note?.deletedAt !== undefined;
   const isArchived = noteState === "archived";
   const isDone = noteState === "done";
 
   const handleToggleDone = () => {
-    if (!note || optimistic || isArchived) return;
+    if (!note || optimistic || isArchived || isTrashed) return;
     void setNoteDone({ id: noteId, done: !isDone });
   };
 
   const handleToggleArchived = () => {
-    if (!note || optimistic) return;
+    if (!note || optimistic || isTrashed) return;
     void setNoteArchived({ id: noteId, archived: !isArchived });
   };
 
-  const handleDelete = () => {
-    setConfirmDeleteId(null);
+  const handleConfirmTrash = () => {
+    setConfirmTrashOpen(false);
     const next = notes.find((n) => n._id !== noteId && !isOptimisticId(n._id));
     navigate(next ? `/notes/${next._id}` : "/");
     void removeNote({ id: noteId });
@@ -79,14 +82,14 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
         <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-3">
           <input
             aria-label="Título de la nota"
-            disabled={!note}
+            disabled={!note || isTrashed}
             value={title}
             onChange={(e) => rename({ id: noteId, title: e.target.value })}
             placeholder={note === undefined && !title ? "Cargando…" : "Sin título"}
             className="h-8 min-w-0 flex-1 bg-transparent text-2xl font-semibold outline-none"
           />
 
-          {note && !optimistic && !isArchived && (
+          {note && !optimistic && !isArchived && !isTrashed && (
             <button
               type="button"
               onClick={handleToggleDone}
@@ -108,7 +111,7 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
             </button>
           )}
 
-          {note && !optimistic && (
+          {note && !optimistic && !isTrashed && (
             <Button
               aria-label={isArchived ? "Desarchivar nota" : "Archivar nota"}
               title={isArchived ? "Desarchivar nota" : "Archivar nota"}
@@ -119,29 +122,13 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
             </Button>
           )}
 
-          {confirmDelete ? (
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                className="bg-red-500 px-2.5 py-1 text-xs text-white hover:bg-red-600"
-                onClick={handleDelete}
-              >
-                Eliminar
-              </Button>
-              <Button
-                variant="outline"
-                className="px-2.5 py-1 text-xs"
-                onClick={() => setConfirmDeleteId(null)}
-              >
-                Cancelar
-              </Button>
-            </div>
-          ) : (
+          {!isTrashed && (
             <Button
               aria-label="Eliminar nota"
-              title="Eliminar nota"
+              title="Mover a la papelera"
               disabled={!note}
               className="-mr-2 shrink-0 p-2 text-ink-muted hover:text-red-500"
-              onClick={() => setConfirmDeleteId(noteId)}
+              onClick={() => setConfirmTrashOpen(true)}
             >
               <Trash2 className="size-4" />
             </Button>
@@ -149,7 +136,27 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
         </div>
       </header>
 
-      {isArchived && (
+      {isTrashed && (
+        <div className="shrink-0 border-b border-border/60 bg-amber-500/10 px-4 py-2 md:px-10">
+          <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-3 text-xs text-amber-700 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1.5">
+              <Trash2 className="size-3.5 shrink-0" />
+              Esta nota está en la papelera y se eliminará automáticamente tras{" "}
+              {TRASH_RETENTION_DAYS} días.
+            </span>
+            <Button
+              variant="outline"
+              className="px-2.5 py-1 text-xs"
+              onClick={() => void restoreNote({ id: noteId })}
+            >
+              <RotateCcw className="size-3.5" />
+              Restaurar
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!isTrashed && isArchived && (
         <div className="shrink-0 border-b border-border/60 bg-surface-muted/80 px-4 py-2 md:px-10">
           <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-3 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
@@ -187,8 +194,8 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
       </div>
 
       <div
-        inert={!note || elements === undefined}
-        hidden={note === null}
+        inert={!note || elements === undefined || isTrashed}
+        hidden={note === null || isTrashed}
         className="shrink-0 border-t border-border/60 bg-surface px-4 py-2.5 md:px-10"
       >
         <div className="mx-auto w-full max-w-3xl">
@@ -200,6 +207,15 @@ function NoteWorkspace({ noteId }: { noteId: Id<"notes"> }) {
           />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmTrashOpen}
+        title="¿Mover nota a la papelera?"
+        description={`La nota "${title || "Sin título"}" se moverá a la papelera y se eliminará automáticamente después de ${TRASH_RETENTION_DAYS} días.`}
+        confirmLabel="Mover a la papelera"
+        onConfirm={handleConfirmTrash}
+        onCancel={() => setConfirmTrashOpen(false)}
+      />
     </div>
   );
 }

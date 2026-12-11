@@ -1,5 +1,5 @@
 import { cn } from "@fm-notes/ui";
-import { Home, Menu, PlusCircle, Search } from "lucide-react";
+import { Menu, NotebookText, PlusCircle, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import { useCreateNote } from "../data/mutations";
@@ -107,8 +107,8 @@ export function AppShell() {
               )
             }
           >
-            <Home className="size-5" />
-            <span>Inicio</span>
+            <NotebookText className="size-5" />
+            <span>Notas</span>
           </NavLink>
 
           <button

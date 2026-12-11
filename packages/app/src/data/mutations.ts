@@ -336,6 +336,55 @@ export const useReorderElement = () =>
 
 export const useRemoveElement = () =>
   useMutation(api.elements.remove).withOptimisticUpdate((store, { id }) => {
+    const now = Date.now();
+    const current = findElementInStore(store, id);
+    removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el._id === id);
+    if (current) {
+      const trashed = store.getQuery(api.elements.trashed, {});
+      if (trashed && !trashed.some((el) => el._id === id)) {
+        store.setQuery(api.elements.trashed, {}, [
+          withOptimisticDerived(current, { deletedAt: now }),
+          ...trashed,
+        ]);
+      }
+      touchNoteUpdatedAt(store, current.noteId, now);
+    }
+  });
+
+export const useRestoreElement = () =>
+  useMutation(api.elements.restore).withOptimisticUpdate((store, { id }) => {
+    const trashed = store.getQuery(api.elements.trashed, {});
+    const current = trashed?.find((el) => el._id === id);
+    if (trashed) {
+      store.setQuery(
+        api.elements.trashed,
+        {},
+        trashed.filter((el) => el._id !== id),
+      );
+    }
+    if (!current) return;
+    const restored = withOptimisticDerived(current, { deletedAt: undefined });
+    const byNote = store.getQuery(api.elements.byNote, { noteId: current.noteId });
+    if (byNote && restored.status !== "archived" && !byNote.some((el) => el._id === id)) {
+      store.setQuery(
+        api.elements.byNote,
+        { noteId: current.noteId },
+        [...byNote, restored].sort((a, b) => a.order - b.order),
+      );
+    }
+    syncTaskLists(store, restored);
+  });
+
+export const usePermanentRemoveElement = () =>
+  useMutation(api.elements.permanentRemove).withOptimisticUpdate((store, { id }) => {
+    const trashed = store.getQuery(api.elements.trashed, {});
+    if (trashed) {
+      store.setQuery(
+        api.elements.trashed,
+        {},
+        trashed.filter((el) => el._id !== id),
+      );
+    }
     removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el._id === id);
   });
 
@@ -437,9 +486,14 @@ export const useSetNoteArchived = () =>
 
 export const useRemoveNote = () =>
   useMutation(api.notes.remove).withOptimisticUpdate((store, { id }) => {
+    const now = Date.now();
     const note = store.getQuery(api.notes.get, { id });
-    if (note !== undefined) store.setQuery(api.notes.get, { id }, null);
     const list = store.getQuery(api.notes.list, {});
+    const archivedList = store.getQuery(api.notes.archived, {});
+    const current =
+      note ?? list?.find((n) => n._id === id) ?? archivedList?.find((n) => n._id === id);
+
+    if (note) store.setQuery(api.notes.get, { id }, { ...note, deletedAt: now, updatedAt: now });
     if (list) {
       store.setQuery(
         api.notes.list,
@@ -447,7 +501,6 @@ export const useRemoveNote = () =>
         list.filter((n) => n._id !== id),
       );
     }
-    const archivedList = store.getQuery(api.notes.archived, {});
     if (archivedList) {
       store.setQuery(
         api.notes.archived,
@@ -455,9 +508,87 @@ export const useRemoveNote = () =>
         archivedList.filter((n) => n._id !== id),
       );
     }
+    const trashedList = store.getQuery(api.notes.trashed, {});
+    if (trashedList && current && !trashedList.some((n) => n._id === id)) {
+      store.setQuery(api.notes.trashed, {}, [
+        { ...current, deletedAt: now, updatedAt: now },
+        ...trashedList,
+      ]);
+    }
+    removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el.noteId === id);
+  });
+
+export const useRestoreNote = () =>
+  useMutation(api.notes.restore).withOptimisticUpdate((store, { id }) => {
+    const now = Date.now();
+    const note = store.getQuery(api.notes.get, { id });
+    const trashedList = store.getQuery(api.notes.trashed, {});
+    const current = note ?? trashedList?.find((n) => n._id === id);
+
+    if (trashedList) {
+      store.setQuery(
+        api.notes.trashed,
+        {},
+        trashedList.filter((n) => n._id !== id),
+      );
+    }
+    if (!current) return;
+    const restored: Doc<"notes"> = { ...current, updatedAt: now };
+    delete restored.deletedAt;
+
+    if (note) store.setQuery(api.notes.get, { id }, restored);
+    if (restored.archived) {
+      const archivedList = store.getQuery(api.notes.archived, {});
+      if (archivedList && !archivedList.some((n) => n._id === id)) {
+        store.setQuery(
+          api.notes.archived,
+          {},
+          [restored, ...archivedList].sort((a, b) => b.updatedAt - a.updatedAt),
+        );
+      }
+    } else {
+      const list = store.getQuery(api.notes.list, {});
+      if (list && !list.some((n) => n._id === id)) {
+        store.setQuery(
+          api.notes.list,
+          {},
+          [restored, ...list].sort((a, b) => b.updatedAt - a.updatedAt),
+        );
+      }
+    }
+  });
+
+export const usePermanentRemoveNote = () =>
+  useMutation(api.notes.permanentRemove).withOptimisticUpdate((store, { id }) => {
+    const note = store.getQuery(api.notes.get, { id });
+    if (note !== undefined) store.setQuery(api.notes.get, { id }, null);
+    const trashedList = store.getQuery(api.notes.trashed, {});
+    if (trashedList) {
+      store.setQuery(
+        api.notes.trashed,
+        {},
+        trashedList.filter((n) => n._id !== id),
+      );
+    }
+    const trashedElements = store.getQuery(api.elements.trashed, {});
+    if (trashedElements) {
+      store.setQuery(
+        api.elements.trashed,
+        {},
+        trashedElements.filter((el) => el.noteId !== id),
+      );
+    }
     const byNote = store.getQuery(api.elements.byNote, { noteId: id });
     if (byNote !== undefined) store.setQuery(api.elements.byNote, { noteId: id }, []);
     removeFromQueries(store, ALL_ELEMENT_QUERIES, (el) => el.noteId === id);
+  });
+
+export const useEmptyTrash = () =>
+  useMutation(api.trash.empty).withOptimisticUpdate((store) => {
+    const trashedNotes = store.getQuery(api.notes.trashed, {});
+    if (trashedNotes !== undefined) store.setQuery(api.notes.trashed, {}, []);
+    const trashedElements = store.getQuery(api.elements.trashed, {});
+    if (trashedElements !== undefined) store.setQuery(api.elements.trashed, {}, []);
   });
 
 // ---------- Mutaciones sobre etiquetas ----------

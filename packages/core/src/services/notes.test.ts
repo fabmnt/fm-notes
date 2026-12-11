@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTagName } from "../models/common";
-import { formatRelativeTime, getNoteState, groupNotes, isNotePending } from "./notes";
+import {
+  formatRelativeTime,
+  getNoteState,
+  getTrashRemainingDays,
+  groupNotes,
+  isNotePending,
+  TRASH_RETENTION_DAYS,
+} from "./notes";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -47,19 +54,56 @@ describe("notes domain helpers", () => {
     ]);
   });
 
-  it("agrupa por estado (pendientes primero, luego finalizadas)", () => {
+  it("agrupa por estado (pendientes primero, luego finalizadas) ordenando por última actualización", () => {
     const now = 1_700_000_000_000;
     const notes = [
-      { id: "done1", title: "Hecha", archived: false, done: true, _creationTime: now },
-      { id: "pend1", title: "Sin done", archived: false, _creationTime: now - 1000 },
-      { id: "pend2", title: "Pendiente", archived: false, done: false, _creationTime: now + 1000 },
+      {
+        id: "done1",
+        title: "Hecha vieja",
+        archived: false,
+        done: true,
+        _creationTime: now + 5000,
+        updatedAt: now,
+      },
+      {
+        id: "done2",
+        title: "Hecha reciente",
+        archived: false,
+        done: true,
+        _creationTime: now - 5000,
+        updatedAt: now + 2000,
+      },
+      {
+        id: "pend1",
+        title: "Creada antes, actualizada después",
+        archived: false,
+        _creationTime: now - 1000,
+        updatedAt: now + 3000,
+      },
+      {
+        id: "pend2",
+        title: "Creada después, actualizada antes",
+        archived: false,
+        done: false,
+        _creationTime: now + 1000,
+        updatedAt: now + 1000,
+      },
     ];
 
     const groups = groupNotes(notes, "status", now);
     expect(groups.map((g) => [g.label, g.notes.map((n) => n.id)])).toEqual([
-      ["Pendientes", ["pend2", "pend1"]],
-      ["Finalizadas", ["done1"]],
+      ["Pendientes", ["pend1", "pend2"]],
+      ["Finalizadas", ["done2", "done1"]],
     ]);
+  });
+
+  it("calcula los días restantes en papelera antes del borrado automático", () => {
+    const now = 1_700_000_000_000;
+    expect(getTrashRemainingDays(now, now)).toBe(TRASH_RETENTION_DAYS);
+    expect(getTrashRemainingDays(now - 5 * DAY_MS, now)).toBe(25);
+    expect(getTrashRemainingDays(now - 29 * DAY_MS - 1000, now)).toBe(1);
+    expect(getTrashRemainingDays(now - 30 * DAY_MS, now)).toBe(0);
+    expect(getTrashRemainingDays(now - 40 * DAY_MS, now)).toBe(0);
   });
 
   it("agrupa alfabéticamente normalizando tildes y vacíos", () => {

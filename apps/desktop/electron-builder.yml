@@ -8,6 +8,7 @@ directories:
   buildResources: build
 files:
   - out/**
+  - build/icon.png
   - package.json
 asar: true
 # Feed of electron-updater: the release workflow uploads latest*.yml next to the installers.

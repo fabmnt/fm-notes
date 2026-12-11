@@ -1,4 +1,5 @@
 import type { Doc, ElementView, Id } from "@fm-notes/backend";
+import { TRASH_RETENTION_DAYS } from "@fm-notes/core";
 import { flushDebouncedCalls, getElementDefinition } from "@fm-notes/elements";
 import { Card, Chip, cn } from "@fm-notes/ui";
 import {
@@ -25,6 +26,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { ExpandedElementDialog } from "./expanded-element-dialog";
 import { TagPickerInput } from "./tag-picker-input";
 import { useElementActions } from "./use-element-actions";
@@ -71,6 +73,7 @@ export function ElementCard({
   const [showTagInput, setShowTagInput] = useState(false);
   const [menuState, setMenuState] = useState<MenuState>(null);
   const [expanded, setExpanded] = useState(false);
+  const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
   // Algunas vistas (dibujo) solo leen el contenido al montar: se remontan al cerrar el ampliado.
   const [inlineViewKey, setInlineViewKey] = useState(0);
   const tagInputRef = useRef<HTMLInputElement>(null);
@@ -118,6 +121,20 @@ export function ElementCard({
     />
   );
 
+  const confirmTrashDialog = (
+    <ConfirmDialog
+      open={confirmTrashOpen}
+      title="¿Mover elemento a la papelera?"
+      description={`Este elemento se moverá a la papelera y se eliminará automáticamente después de ${TRASH_RETENTION_DAYS} días.`}
+      confirmLabel="Mover a la papelera"
+      onConfirm={() => {
+        setConfirmTrashOpen(false);
+        void actions.remove();
+      }}
+      onCancel={() => setConfirmTrashOpen(false)}
+    />
+  );
+
   const menuPopover = menuState ? (
     <ElementMenuPopover
       state={menuState}
@@ -131,7 +148,7 @@ export function ElementCard({
       onToggleTask={actions.toggleTask}
       onArchive={actions.archive}
       onUnarchive={actions.unarchive}
-      onRemove={actions.remove}
+      onRemove={() => setConfirmTrashOpen(true)}
     />
   ) : null;
 
@@ -236,6 +253,7 @@ export function ElementCard({
         </div>
         {menuPopover}
         {expandedDialog}
+        {confirmTrashDialog}
       </article>
     );
   }
@@ -296,7 +314,7 @@ export function ElementCard({
                 </button>
                 <button
                   type="button"
-                  onClick={actions.remove}
+                  onClick={() => setConfirmTrashOpen(true)}
                   className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-red-500 transition hover:bg-red-500/10"
                 >
                   <Trash2 className="size-3.5" />
@@ -341,6 +359,7 @@ export function ElementCard({
         </footer>
         {menuPopover}
         {expandedDialog}
+        {confirmTrashDialog}
       </Card>
     </article>
   );

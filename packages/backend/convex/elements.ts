@@ -18,14 +18,21 @@ import {
 } from "./_generated/server";
 import { deleteElement, patchElement, presentAll, withDerived } from "./lib/elements";
 
-async function excludeArchivedNotes(ctx: QueryCtx, els: Doc<"elements">[]) {
-  const uniqueNoteIds = [...new Set(els.map((el) => el.noteId))];
+async function filterVisibleElements(
+  ctx: QueryCtx,
+  els: Doc<"elements">[],
+  options: { excludeArchivedNotes: boolean },
+) {
+  const nonTrashed = els.filter((el) => el.deletedAt === undefined);
+  const uniqueNoteIds = [...new Set(nonTrashed.map((el) => el.noteId))];
   const notes = await Promise.all(uniqueNoteIds.map((id) => ctx.db.get(id)));
-  const activeNoteIds = new Set<Id<"notes">>();
+  const visibleNoteIds = new Set<Id<"notes">>();
   for (const note of notes) {
-    if (note && !note.archived) activeNoteIds.add(note._id);
+    if (!note || note.deletedAt !== undefined) continue;
+    if (options.excludeArchivedNotes && note.archived) continue;
+    visibleNoteIds.add(note._id);
   }
-  return els.filter((el) => activeNoteIds.has(el.noteId));
+  return nonTrashed.filter((el) => visibleNoteIds.has(el.noteId));
 }
 
 // ---------- Consultas (reactivas: los clientes se actualizan solos) ----------
@@ -39,7 +46,7 @@ export const byNote = query({
       .collect();
     return presentAll(
       ctx,
-      els.filter((e) => e.status !== "archived"),
+      els.filter((e) => e.status !== "archived" && e.deletedAt === undefined),
     );
   },
 });
@@ -52,9 +59,10 @@ export const byTag = query({
       .withIndex("by_tag", (q) => q.eq("tagId", tagId))
       .collect();
     const els = (await Promise.all(links.map((l) => ctx.db.get(l.elementId)))).filter(
-      (e): e is Doc<"elements"> => e !== null && e.status !== "archived",
+      (e): e is Doc<"elements"> =>
+        e !== null && e.status !== "archived" && e.deletedAt === undefined,
     );
-    return presentAll(ctx, await excludeArchivedNotes(ctx, els));
+    return presentAll(ctx, await filterVisibleElements(ctx, els, { excludeArchivedNotes: true }));
   },
 });
 
@@ -67,7 +75,7 @@ export const pending = query({
       .withIndex("by_pending_updated", (q) => q.eq("pending", true))
       .order("desc")
       .collect();
-    return presentAll(ctx, els);
+    return presentAll(ctx, await filterVisibleElements(ctx, els, { excludeArchivedNotes: false }));
   },
 });
 
@@ -91,7 +99,7 @@ export const tasks = query({
         .query("elements")
         .withIndex("by_status_updated", (q) => q.eq("status", status))
         .order("desc")) {
-        if (seen.has(el._id) || !isElementTask(el)) continue;
+        if (el.deletedAt !== undefined || seen.has(el._id) || !isElementTask(el)) continue;
         seen.add(el._id);
         completedTasks.push(el);
         if (completedTasks.length >= MAX_COMPLETED_TASKS) break;
@@ -100,7 +108,10 @@ export const tasks = query({
     }
 
     const combined = [...pendingEls, ...completedTasks].sort((a, b) => b.updatedAt - a.updatedAt);
-    return presentAll(ctx, combined);
+    return presentAll(
+      ctx,
+      await filterVisibleElements(ctx, combined, { excludeArchivedNotes: false }),
+    );
   },
 });
 
@@ -111,6 +122,19 @@ export const archived = query({
     const els = await ctx.db
       .query("elements")
       .withIndex("by_status_updated", (q) => q.eq("status", "archived"))
+      .order("desc")
+      .take(200);
+    return presentAll(ctx, await filterVisibleElements(ctx, els, { excludeArchivedNotes: false }));
+  },
+});
+
+/** Elementos en la papelera, del más recientemente eliminado al más antiguo. */
+export const trashed = query({
+  args: {},
+  handler: async (ctx) => {
+    const els = await ctx.db
+      .query("elements")
+      .withIndex("by_deletedAt", (q) => q.gte("deletedAt", 0))
       .order("desc")
       .take(200);
     return presentAll(ctx, els);
@@ -126,9 +150,10 @@ export const search = query({
       .query("elements")
       .withSearchIndex("search_text", (s) => s.search("searchText", q))
       .take(50);
-    const active = await excludeArchivedNotes(
+    const active = await filterVisibleElements(
       ctx,
       els.filter((e) => e.status !== "archived"),
+      { excludeArchivedNotes: true },
     );
     return presentAll(ctx, active);
   },
@@ -167,7 +192,11 @@ export const create = mutation({
 export const updatePayload = mutation({
   args: { id: v.id("elements"), payload: elementPayload },
   handler: async (ctx, { id, payload }) => {
-    await patchElement(ctx, id, { payload });
+    const el = await patchElement(ctx, id, { payload });
+    const note = await ctx.db.get(el.noteId);
+    if (note && note.deletedAt === undefined) {
+      await ctx.db.patch(note._id, { updatedAt: Date.now() });
+    }
   },
 });
 
@@ -314,7 +343,41 @@ export const reorder = mutation({
   },
 });
 
+/** Mueve el elemento a la papelera (se eliminará automáticamente tras 30 días). */
 export const remove = mutation({
+  args: { id: v.id("elements") },
+  handler: async (ctx, { id }) => {
+    const el = await ctx.db.get(id);
+    if (!el || el.deletedAt !== undefined) return;
+    const now = Date.now();
+    await patchElement(ctx, id, { deletedAt: now });
+    const note = await ctx.db.get(el.noteId);
+    if (note && note.deletedAt === undefined) {
+      await ctx.db.patch(note._id, { updatedAt: now });
+    }
+  },
+});
+
+/** Restaura un elemento desde la papelera (y su nota padre si también estaba en papelera). */
+export const restore = mutation({
+  args: { id: v.id("elements") },
+  handler: async (ctx, { id }) => {
+    const el = await ctx.db.get(id);
+    if (!el || el.deletedAt === undefined) return;
+    const note = await ctx.db.get(el.noteId);
+    if (!note) throw new Error("La nota original ya no existe.");
+    const now = Date.now();
+    if (note.deletedAt !== undefined) {
+      await ctx.db.patch(note._id, { deletedAt: undefined, updatedAt: now });
+    } else {
+      await ctx.db.patch(note._id, { updatedAt: now });
+    }
+    await patchElement(ctx, id, { deletedAt: undefined });
+  },
+});
+
+/** Borra definitivamente el elemento, sus relaciones y sus archivos asociados. */
+export const permanentRemove = mutation({
   args: { id: v.id("elements") },
   handler: async (ctx, { id }) => {
     const el = await ctx.db.get(id);

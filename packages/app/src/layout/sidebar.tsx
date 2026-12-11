@@ -1,14 +1,15 @@
 import { api, type Doc, type Id } from "@fm-notes/backend";
-import { formatRelativeTime, getNoteState, groupNotes, type NoteGroupBy } from "@fm-notes/core";
+import { formatRelativeTime, groupNotes, TRASH_RETENTION_DAYS } from "@fm-notes/core";
 import { Button, cn } from "@fm-notes/ui";
 import { useQuery } from "convex/react";
 import {
   Check,
-  FileText,
+  ChevronDown,
+  ChevronRight,
   Hash,
-  Home,
   Monitor,
   Moon,
+  NotebookText,
   Pencil,
   Plus,
   Search,
@@ -18,30 +19,28 @@ import {
 } from "lucide-react";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
+import { ConfirmDialog } from "../components/confirm-dialog";
 import { isOptimisticId, useCreateNote, useRemoveNote, useRemoveTag } from "../data/mutations";
 import { TagDialog } from "../features/tags/tag-dialog";
 import { VersionStatus } from "../features/updates/version-status";
 import { type ThemePreference, useTheme } from "../providers/theme";
 import { ViewErrorBoundary } from "./view-error-boundary";
 
-const GROUP_BY_STORAGE_KEY = "fm-notes:notes-group-by";
+const COLLAPSED_SECTIONS_STORAGE_KEY = "fm-notes:sidebar-collapsed";
 
-const GROUP_BY_OPTIONS: readonly { value: NoteGroupBy; label: string }[] = [
-  { value: "created", label: "Fecha" },
-  { value: "status", label: "Estado" },
-  { value: "alpha", label: "A-Z" },
-];
-
-function isNoteGroupBy(value: unknown): value is NoteGroupBy {
-  return value === "created" || value === "status" || value === "alpha";
-}
-
-function readStoredGroupBy(): NoteGroupBy {
+function readCollapsedSections(): Record<string, boolean> {
   try {
-    const raw = window.localStorage.getItem(GROUP_BY_STORAGE_KEY);
-    return isNoteGroupBy(raw) ? raw : "created";
+    const raw = window.localStorage.getItem(COLLAPSED_SECTIONS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const result: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "boolean") result[key] = value;
+    }
+    return result;
   } catch {
-    return "created";
+    return {};
   }
 }
 
@@ -74,29 +73,36 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
   const location = useLocation();
   const notes = useQuery(api.notes.list);
   const tags = useQuery(api.tags.list) ?? [];
+  const trashedNotes = useQuery(api.notes.trashed);
+  const trashedElements = useQuery(api.elements.trashed);
   const createNote = useCreateNote();
   const removeNote = useRemoveNote();
   const removeTag = useRemoveTag();
 
-  const [groupBy, setGroupByState] = useState<NoteGroupBy>(readStoredGroupBy);
+  const [collapsedSections, setCollapsedSections] =
+    useState<Record<string, boolean>>(readCollapsedSections);
   const [creatingNote, setCreatingNote] = useState(false);
   const creatingNoteRef = useRef(false);
-  const [confirmDeleteNoteId, setConfirmDeleteNoteId] = useState<Id<"notes"> | null>(null);
+  const [notePendingTrash, setNotePendingTrash] = useState<Doc<"notes"> | null>(null);
   const [confirmDeleteTagId, setConfirmDeleteTagId] = useState<Id<"tags"> | null>(null);
   const [tagDialogState, setTagDialogState] = useState<
     { open: false; tag: null } | { open: true; tag: Doc<"tags"> | null }
   >({ open: false, tag: null });
 
-  const setGroupBy = (next: NoteGroupBy) => {
-    setGroupByState(next);
-    try {
-      window.localStorage.setItem(GROUP_BY_STORAGE_KEY, next);
-    } catch {
-      // Modo privado o almacenamiento bloqueado: el estado sigue activo en memoria.
-    }
-  };
+  const groupedNotes = useMemo(() => (notes ? groupNotes(notes, "status") : []), [notes]);
+  const trashCount = (trashedNotes?.length ?? 0) + (trashedElements?.length ?? 0);
 
-  const groupedNotes = useMemo(() => (notes ? groupNotes(notes, groupBy) : []), [notes, groupBy]);
+  const toggleSection = (key: string) => {
+    setCollapsedSections((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        window.localStorage.setItem(COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Modo privado o almacenamiento bloqueado: el estado sigue activo en memoria.
+      }
+      return next;
+    });
+  };
 
   const newNote = async () => {
     if (creatingNoteRef.current) return;
@@ -112,8 +118,10 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
     }
   };
 
-  const handleDeleteNote = (id: Id<"notes">) => {
-    setConfirmDeleteNoteId(null);
+  const handleConfirmTrashNote = () => {
+    if (!notePendingTrash) return;
+    const id = notePendingTrash._id;
+    setNotePendingTrash(null);
     if (location.pathname === `/notes/${id}`) {
       const next = notes?.find((n) => n._id !== id && !isOptimisticId(n._id));
       navigate(next ? `/notes/${next._id}` : "/");
@@ -128,6 +136,8 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
     }
     void removeTag({ id });
   };
+
+  const tagsCollapsed = Boolean(collapsedSections.tags);
 
   return (
     <>
@@ -148,8 +158,8 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
       </Button>
 
       <div className="space-y-0.5">
-        <Item to="/" end icon={<Home className="size-4" />} onClick={onNavigate}>
-          Inicio
+        <Item to="/" end icon={<NotebookText className="size-4 shrink-0" />} onClick={onNavigate}>
+          Notas
         </Item>
         <button
           type="button"
@@ -165,136 +175,97 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto [scrollbar-gutter:stable]">
-        <Section
-          title="Notas"
-          action={
-            <select
-              aria-label="Agrupar notas por"
-              value={groupBy}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (isNoteGroupBy(value)) setGroupBy(value);
-              }}
-              className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-muted outline-none transition hover:text-ink focus:ring-1 focus:ring-accent/50"
-            >
-              {GROUP_BY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          }
-        >
-          {groupedNotes.map((group) => (
-            <div key={group.id} className="space-y-0.5 pt-1 first:pt-0">
-              <p className="px-2 pt-1 pb-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted/80">
-                {group.label}
-              </p>
-              {group.notes.map((n) => {
-                const confirming = confirmDeleteNoteId === n._id;
-                const optimistic = isOptimisticId(n._id);
-                const state = getNoteState(n);
-                const isDone = state === "done";
+        {groupedNotes.length > 0 && (
+          <div className="space-y-2">
+            {groupedNotes.map((group) => {
+              const sectionKey = `notes:${group.id}`;
+              const isCollapsed = Boolean(collapsedSections[sectionKey]);
+              return (
+                <div key={group.id} className="space-y-0.5">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleSection(sectionKey)}
+                    className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-muted transition hover:bg-surface/60 hover:text-ink"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="size-3.5 shrink-0" />
+                    ) : (
+                      <ChevronDown className="size-3.5 shrink-0" />
+                    )}
+                    <span className="flex-1 truncate">{group.label}</span>
+                    <span className="text-[10px] font-medium text-ink-muted/80">
+                      {group.notes.length}
+                    </span>
+                  </button>
 
-                return (
-                  <div key={n._id} className="group relative flex items-start">
-                    <NavLink
-                      to={`/notes/${n._id}`}
-                      onClick={() => {
-                        setConfirmDeleteNoteId(null);
-                        onNavigate();
-                      }}
-                      className={({ isActive }) =>
-                        cn(
-                          "flex min-w-0 flex-1 flex-col gap-1 rounded-lg px-2.5 py-2 pr-8 text-sm transition hover:bg-surface",
-                          isActive && "bg-surface shadow-2xs ring-1 ring-border/60",
-                          confirming && "pr-14",
-                        )
-                      }
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <FileText className="size-4 shrink-0 text-ink-muted" />
-                        <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                          {n.title || "Sin título"}
-                        </span>
-                      </div>
-                      <div className="flex min-w-0 items-center gap-1.5 pl-6 text-[11px] text-ink-muted">
-                        <span
-                          className={cn(
-                            "inline-flex shrink-0 items-center gap-1 font-medium",
-                            isDone
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-amber-600 dark:text-amber-400",
+                  {!isCollapsed &&
+                    group.notes.map((n) => {
+                      const optimistic = isOptimisticId(n._id);
+                      const relativeUpdatedAt = formatRelativeTime(n.updatedAt);
+
+                      return (
+                        <div key={n._id} className="group relative flex items-center">
+                          <NavLink
+                            to={`/notes/${n._id}`}
+                            onClick={onNavigate}
+                            className={({ isActive }) =>
+                              cn(
+                                "flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 pr-8 text-sm transition hover:bg-surface md:pr-2.5",
+                                isActive && "bg-surface shadow-2xs ring-1 ring-border/60",
+                              )
+                            }
+                          >
+                            <span className="min-w-0 flex-1 truncate font-medium text-ink">
+                              {n.title || "Sin título"}
+                            </span>
+                            <span
+                              className="shrink-0 text-[11px] text-ink-muted transition-opacity md:group-focus-within:opacity-0 md:group-hover:opacity-0"
+                              title={relativeUpdatedAt}
+                            >
+                              {relativeUpdatedAt}
+                            </span>
+                          </NavLink>
+                          {!optimistic && (
+                            <button
+                              type="button"
+                              aria-label={`Eliminar nota ${n.title || "Sin título"}`}
+                              title="Mover a la papelera"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setNotePendingTrash(n);
+                              }}
+                              className="absolute right-1 rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-red-500 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
                           )}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "size-1.5 rounded-full",
-                              isDone ? "bg-emerald-500" : "bg-amber-500",
-                            )}
-                          />
-                          {isDone ? "Finalizada" : "Pendiente"}
-                        </span>
-                        <span aria-hidden="true" className="shrink-0">
-                          ·
-                        </span>
-                        <span
-                          className="min-w-0 truncate"
-                          title={formatRelativeTime(n._creationTime)}
-                        >
-                          {formatRelativeTime(n._creationTime)}
-                        </span>
-                      </div>
-                    </NavLink>
-                    {!optimistic &&
-                      (confirming ? (
-                        <div className="absolute top-1.5 right-1 flex items-center gap-0.5 rounded-md bg-surface px-1 py-0.5 shadow-xs ring-1 ring-border">
-                          <button
-                            type="button"
-                            aria-label="Confirmar eliminación"
-                            title="Confirmar eliminación"
-                            onClick={() => handleDeleteNote(n._id)}
-                            className="rounded p-1 text-red-500 transition hover:bg-red-500/10"
-                          >
-                            <Check className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Cancelar"
-                            title="Cancelar"
-                            onClick={() => setConfirmDeleteNoteId(null)}
-                            className="rounded p-1 text-ink-muted transition hover:bg-surface-muted"
-                          >
-                            <X className="size-3.5" />
-                          </button>
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={`Eliminar nota ${n.title || "Sin título"}`}
-                          title="Eliminar nota"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setConfirmDeleteNoteId(n._id);
-                          }}
-                          className="absolute top-1.5 right-1 rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-red-500 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      ))}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </Section>
+                      );
+                    })}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {notes && (
-          <Section
-            title="Etiquetas"
-            action={
+          <div className="space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <button
+                type="button"
+                aria-expanded={!tagsCollapsed}
+                onClick={() => toggleSection("tags")}
+                className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-muted transition hover:bg-surface/60 hover:text-ink"
+              >
+                {tagsCollapsed ? (
+                  <ChevronRight className="size-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="size-3.5 shrink-0" />
+                )}
+                <span className="truncate">Etiquetas</span>
+              </button>
               <button
                 type="button"
                 aria-label="Nueva etiqueta"
@@ -304,97 +275,109 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
               >
                 <Plus className="size-3.5" />
               </button>
-            }
-          >
-            {tags.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-ink-muted">Sin etiquetas todavía.</p>
-            ) : (
-              tags.map((t) => {
-                const confirming = confirmDeleteTagId === t._id;
-                const optimistic = isOptimisticId(t._id);
-                return (
-                  <div key={t._id} className="group relative flex items-center">
-                    <NavLink
-                      to={`/tags/${t._id}`}
-                      onClick={() => {
-                        setConfirmDeleteTagId(null);
-                        onNavigate();
-                      }}
-                      className={({ isActive }) =>
-                        cn(
-                          "flex min-w-0 flex-1 items-center gap-2 truncate rounded-lg px-2 py-1.5 pr-14 text-sm hover:bg-surface",
-                          isActive && "bg-surface font-medium",
-                        )
-                      }
-                    >
-                      <Hash className="size-4 shrink-0" style={{ color: t.color }} />
-                      <span className="truncate">{t.name}</span>
-                    </NavLink>
-                    {!optimistic &&
-                      (confirming ? (
-                        <div className="absolute right-1 flex items-center gap-0.5 rounded-md bg-surface px-1 py-0.5 shadow-xs ring-1 ring-border">
-                          <button
-                            type="button"
-                            aria-label={`Confirmar eliminación de etiqueta ${t.name}`}
-                            title="Confirmar eliminación"
-                            onClick={() => handleDeleteTag(t._id)}
-                            className="rounded p-1 text-red-500 transition hover:bg-red-500/10"
-                          >
-                            <Check className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Cancelar"
-                            title="Cancelar"
-                            onClick={() => setConfirmDeleteTagId(null)}
-                            className="rounded p-1 text-ink-muted transition hover:bg-surface-muted"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="absolute right-1 flex items-center gap-0.5 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
-                          <button
-                            type="button"
-                            aria-label={`Editar etiqueta ${t.name}`}
-                            title="Editar etiqueta"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setTagDialogState({ open: true, tag: t });
-                            }}
-                            className="rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
-                          >
-                            <Pencil className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Eliminar etiqueta ${t.name}`}
-                            title="Eliminar etiqueta"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setConfirmDeleteTagId(t._id);
-                            }}
-                            className="rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-red-500"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                  </div>
-                );
-              })
-            )}
-          </Section>
+            </div>
+
+            {!tagsCollapsed &&
+              (tags.length === 0 ? (
+                <p className="px-2 py-1 text-xs text-ink-muted">Sin etiquetas todavía.</p>
+              ) : (
+                tags.map((t) => {
+                  const confirming = confirmDeleteTagId === t._id;
+                  const optimistic = isOptimisticId(t._id);
+                  return (
+                    <div key={t._id} className="group relative flex items-center">
+                      <NavLink
+                        to={`/tags/${t._id}`}
+                        onClick={() => {
+                          setConfirmDeleteTagId(null);
+                          onNavigate();
+                        }}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex min-w-0 flex-1 items-center gap-2 truncate rounded-lg px-2 py-1.5 pr-14 text-sm hover:bg-surface",
+                            isActive && "bg-surface font-medium",
+                          )
+                        }
+                      >
+                        <Hash className="size-4 shrink-0" style={{ color: t.color }} />
+                        <span className="truncate">{t.name}</span>
+                      </NavLink>
+                      {!optimistic &&
+                        (confirming ? (
+                          <div className="absolute right-1 flex items-center gap-0.5 rounded-md bg-surface px-1 py-0.5 shadow-xs ring-1 ring-border">
+                            <button
+                              type="button"
+                              aria-label={`Confirmar eliminación de etiqueta ${t.name}`}
+                              title="Confirmar eliminación"
+                              onClick={() => handleDeleteTag(t._id)}
+                              className="rounded p-1 text-red-500 transition hover:bg-red-500/10"
+                            >
+                              <Check className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Cancelar"
+                              title="Cancelar"
+                              onClick={() => setConfirmDeleteTagId(null)}
+                              className="rounded p-1 text-ink-muted transition hover:bg-surface-muted"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="absolute right-1 flex items-center gap-0.5 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+                            <button
+                              type="button"
+                              aria-label={`Editar etiqueta ${t.name}`}
+                              title="Editar etiqueta"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setTagDialogState({ open: true, tag: t });
+                              }}
+                              className="rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
+                            >
+                              <Pencil className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Eliminar etiqueta ${t.name}`}
+                              title="Eliminar etiqueta"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setConfirmDeleteTagId(t._id);
+                              }}
+                              className="rounded p-1 text-ink-muted transition hover:bg-surface-muted hover:text-red-500"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  );
+                })
+              ))}
+          </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-3">
-        <div className="min-w-0 flex-1">
-          <VersionStatus />
+      <div className="shrink-0 space-y-2 border-t border-border pt-2">
+        <Item
+          to="/trash"
+          icon={<Trash2 className="size-4 shrink-0" />}
+          badge={trashCount > 0 ? trashCount : undefined}
+          onClick={onNavigate}
+        >
+          Papelera
+        </Item>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="min-w-0 flex-1">
+            <VersionStatus />
+          </div>
+          <ThemeSwitcherButton />
         </div>
-        <ThemeSwitcherButton />
       </div>
 
       <TagDialog
@@ -402,6 +385,15 @@ function SidebarContent({ onNavigate, onOpenSearch }: Omit<SidebarProps, "isOpen
         tag={tagDialogState.tag}
         existingTags={tags}
         onClose={() => setTagDialogState({ open: false, tag: null })}
+      />
+
+      <ConfirmDialog
+        open={notePendingTrash !== null}
+        title="¿Mover nota a la papelera?"
+        description={`La nota "${notePendingTrash?.title || "Sin título"}" se moverá a la papelera y se eliminará automáticamente después de ${TRASH_RETENTION_DAYS} días.`}
+        confirmLabel="Mover a la papelera"
+        onConfirm={handleConfirmTrashNote}
+        onCancel={() => setNotePendingTrash(null)}
       />
     </>
   );
@@ -436,35 +428,16 @@ function ThemeSwitcherButton() {
   );
 }
 
-function Section({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-0.5">
-      <div className="flex items-center justify-between gap-2 px-2 pb-0.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{title}</p>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 interface ItemProps {
   to: string;
   end?: boolean;
   icon: ReactNode;
+  badge?: number;
   children: ReactNode;
   onClick: () => void;
 }
 
-function Item({ to, end, icon, children, onClick }: ItemProps) {
+function Item({ to, end, icon, badge, children, onClick }: ItemProps) {
   return (
     <NavLink
       to={to}
@@ -478,7 +451,12 @@ function Item({ to, end, icon, children, onClick }: ItemProps) {
       }
     >
       {icon}
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {badge !== undefined && (
+        <span className="shrink-0 rounded-full bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-border">
+          {badge}
+        </span>
+      )}
     </NavLink>
   );
 }

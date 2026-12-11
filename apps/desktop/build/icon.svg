@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>FM Notes</title>
+  <rect x="16" y="16" width="480" height="480" rx="120" fill="#635bff"/>
+  <path d="M151 112h151l59 59v194a35 35 0 0 1-35 35H151a35 35 0 0 1-35-35V147a35 35 0 0 1 35-35Z" fill="#fff"/>
+  <path d="M302 112v43a16 16 0 0 0 16 16h43Z" fill="#d6d3ff"/>
+  <path d="M164 227h137M164 278h137M164 329h92" fill="none" stroke="#635bff" stroke-width="22" stroke-linecap="round"/>
+</svg>

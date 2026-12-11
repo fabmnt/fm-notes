@@ -27,7 +27,9 @@ export function isPending(el: {
   status: ElementStatus;
   action: ElementAction;
   payload: ElementPayload;
+  deletedAt?: number;
 }): boolean {
+  if (el.deletedAt !== undefined) return false;
   if (el.status === "archived") return false;
   return hasPendingWork(el);
 }

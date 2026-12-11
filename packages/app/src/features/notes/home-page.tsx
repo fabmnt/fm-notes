@@ -2,7 +2,7 @@ import { api, type Id, type NoteHomeMeta } from "@fm-notes/backend";
 import { hasPendingWork, isNoteUnfinished } from "@fm-notes/core";
 import { Button, Card, cn } from "@fm-notes/ui";
 import { useQuery } from "convex/react";
-import { Archive, CheckCircle2, Circle, FileText, ListTodo, Plus, X } from "lucide-react";
+import { Archive, CheckCircle2, Circle, FileText, ListTodo, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useCreateNote } from "../../data/mutations";
@@ -160,23 +160,17 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-ink">Inicio</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" disabled={creatingNote} onClick={handleCreateNote}>
-            <FileText className="size-4" />
-            Nueva nota
-          </Button>
-          <Button variant="primary" onClick={() => navigate("/tasks/new")}>
-            <Plus className="size-4" />
-            Nueva tarea
-          </Button>
-        </div>
+        <h1 className="text-2xl font-semibold text-ink">Notas</h1>
+        <Button variant="secondary" disabled={creatingNote} onClick={handleCreateNote}>
+          <FileText className="size-4" />
+          Nueva nota
+        </Button>
       </header>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <div
           role="tablist"
-          aria-label="Secciones de inicio"
+          aria-label="Secciones de notas"
           className="inline-flex rounded-lg border border-border bg-surface-muted/70 p-0.5"
         >
           <button
@@ -216,6 +210,17 @@ export function HomePage() {
         </div>
 
         <section aria-label="Filtros" className="flex flex-wrap items-center gap-2">
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-ink-muted transition hover:bg-surface-muted hover:text-ink"
+            >
+              <X className="size-3.5 shrink-0" />
+              <span>Limpiar</span>
+            </button>
+          )}
+
           <button
             type="button"
             aria-pressed={onlyPending}
@@ -251,17 +256,6 @@ export function HomePage() {
             selectedTagId={selectedTagId}
             onSelect={(tagId) => updateParams({ tag: tagId })}
           />
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-ink-muted transition hover:bg-surface-muted hover:text-ink"
-            >
-              <X className="size-3.5 shrink-0" />
-              <span>Limpiar</span>
-            </button>
-          )}
         </section>
       </div>
 
@@ -278,7 +272,6 @@ export function HomePage() {
               hasActiveFilters={hasActiveFilters}
               onClearFilters={clearAllFilters}
               onCreateNote={handleCreateNote}
-              onCreateTask={() => navigate("/tasks/new")}
             />
           ) : (
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -305,7 +298,6 @@ export function HomePage() {
               hasActiveFilters={hasActiveFilters}
               onClearFilters={clearAllFilters}
               onCreateNote={handleCreateNote}
-              onCreateTask={() => navigate("/tasks/new")}
             />
           ) : (
             <ul className="space-y-3">
@@ -335,7 +327,6 @@ interface EmptyTabStateProps {
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   onCreateNote: () => void;
-  onCreateTask: () => void;
 }
 
 function EmptyTabState({
@@ -344,7 +335,6 @@ function EmptyTabState({
   hasActiveFilters,
   onClearFilters,
   onCreateNote,
-  onCreateTask,
 }: EmptyTabStateProps) {
   const title = showArchived
     ? kind === "notes"
@@ -362,7 +352,7 @@ function EmptyTabState({
     ? "Prueba ajustando o limpiando los filtros para ver más elementos."
     : kind === "notes"
       ? "Crea una nota para empezar a capturar ideas y elementos."
-      : "Crea una tarea o marca un elemento como tarea dentro de una nota.";
+      : "Marca un elemento como tarea o añade una lista de tareas dentro de una nota.";
 
   return (
     <Card className="flex flex-col items-center gap-3 py-12 text-center">
@@ -384,12 +374,7 @@ function EmptyTabState({
           <FileText className="size-4" />
           Nueva nota
         </Button>
-      ) : (
-        <Button variant="primary" onClick={onCreateTask}>
-          <Plus className="size-4" />
-          Nueva tarea
-        </Button>
-      )}
+      ) : null}
     </Card>
   );
 }

@@ -7,6 +7,7 @@ export interface NoteLike {
   archived: boolean;
   done?: boolean;
   _creationTime: number;
+  updatedAt?: number;
 }
 
 export interface NoteGroup<T> {
@@ -18,6 +19,17 @@ export interface NoteGroup<T> {
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+/** Tiempo de retención de notas y elementos en papelera antes del borrado automático. */
+export const TRASH_RETENTION_DAYS = 30;
+export const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * MS_PER_DAY;
+
+/** Días restantes en papelera antes de la eliminación automática (0 si ya venció). */
+export function getTrashRemainingDays(deletedAt: number, now = Date.now()): number {
+  const remainingMs = deletedAt + TRASH_RETENTION_MS - now;
+  if (remainingMs <= 0) return 0;
+  return Math.ceil(remainingMs / MS_PER_DAY);
+}
 
 /** Estado efectivo de una nota. Si `done` no existe (documentos previos), cuenta como pendiente. */
 export function getNoteState(note: Pick<NoteLike, "archived" | "done">): NoteState {
@@ -95,7 +107,9 @@ export function groupNotes<T extends NoteLike>(
   if (notes.length === 0) return [];
 
   if (groupBy === "status") {
-    const sorted = [...notes].sort((a, b) => b._creationTime - a._creationTime);
+    const sorted = [...notes].sort(
+      (a, b) => (b.updatedAt ?? b._creationTime) - (a.updatedAt ?? a._creationTime),
+    );
     const pending = sorted.filter((n) => !n.done);
     const done = sorted.filter((n) => Boolean(n.done));
     const groups: NoteGroup<T>[] = [];

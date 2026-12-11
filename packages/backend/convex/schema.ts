@@ -15,8 +15,12 @@ export default defineSchema({
     archived: v.boolean(),
     /** Si está finalizada. Ausente en documentos previos equivale a pendiente (`false`). */
     done: v.optional(v.boolean()),
+    /** Timestamp de envío a papelera; ausente si la nota está activa o archivada. */
+    deletedAt: v.optional(v.number()),
     updatedAt: v.number(),
-  }).index("by_archived_updated", ["archived", "updatedAt"]),
+  })
+    .index("by_archived_updated", ["archived", "updatedAt"])
+    .index("by_deletedAt", ["deletedAt"]),
 
   elements: defineTable({
     noteId: v.id("notes"),
@@ -32,11 +36,14 @@ export default defineSchema({
     /** Derivados, recalculados en cada escritura (ver lib/elements.ts). */
     pending: v.boolean(),
     searchText: v.string(),
+    /** Timestamp de envío a papelera; ausente si el elemento está activo o archivado. */
+    deletedAt: v.optional(v.number()),
     updatedAt: v.number(),
   })
     .index("by_note_order", ["noteId", "order"])
     .index("by_pending_updated", ["pending", "updatedAt"])
     .index("by_status_updated", ["status", "updatedAt"])
+    .index("by_deletedAt", ["deletedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["status"] }),
 
   /** Tabla puente: permite consultar por etiqueta con índice. */

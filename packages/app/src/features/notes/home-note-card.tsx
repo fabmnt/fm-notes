@@ -1,8 +1,9 @@
 import type { Doc, Id, NoteHomeMeta } from "@fm-notes/backend";
-import { formatRelativeTime, getNoteState } from "@fm-notes/core";
+import { formatRelativeTime, getNoteState, TRASH_RETENTION_DAYS } from "@fm-notes/core";
 import { Card, Chip, cn } from "@fm-notes/ui";
-import { Archive, ArchiveRestore, Check, Circle, CircleCheck, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Circle, CircleCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import {
   isOptimisticId,
   useRemoveNote,
@@ -87,56 +88,28 @@ export function HomeNoteCard({ note, meta, tags, onOpenNote, onSelectTag }: Home
 
         {!optimistic && (
           <div className="flex shrink-0 items-center gap-1">
-            {confirmDelete ? (
-              <div className="flex items-center gap-0.5 rounded-md border border-border bg-surface px-1 py-0.5">
-                <button
-                  type="button"
-                  aria-label="Confirmar eliminación de nota"
-                  title="Confirmar eliminación"
-                  onClick={() => {
-                    setConfirmDelete(false);
-                    void removeNote({ id: note._id });
-                  }}
-                  className="rounded p-1 text-red-500 transition hover:bg-red-500/10"
-                >
-                  <Check className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Cancelar"
-                  title="Cancelar"
-                  onClick={() => setConfirmDelete(false)}
-                  className="rounded p-1 text-ink-muted transition hover:bg-surface-muted"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  aria-label={isArchived ? "Desarchivar nota" : "Archivar nota"}
-                  title={isArchived ? "Desarchivar nota" : "Archivar nota"}
-                  onClick={() => void setNoteArchived({ id: note._id, archived: !isArchived })}
-                  className="rounded-md p-1.5 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
-                >
-                  {isArchived ? (
-                    <ArchiveRestore className="size-3.5" />
-                  ) : (
-                    <Archive className="size-3.5" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Eliminar nota ${note.title || "Sin título"}`}
-                  title="Eliminar nota"
-                  onClick={() => setConfirmDelete(true)}
-                  className="rounded-md p-1.5 text-ink-muted transition hover:bg-red-500/10 hover:text-red-500"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              aria-label={isArchived ? "Desarchivar nota" : "Archivar nota"}
+              title={isArchived ? "Desarchivar nota" : "Archivar nota"}
+              onClick={() => void setNoteArchived({ id: note._id, archived: !isArchived })}
+              className="rounded-md p-1.5 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
+            >
+              {isArchived ? (
+                <ArchiveRestore className="size-3.5" />
+              ) : (
+                <Archive className="size-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label={`Eliminar nota ${note.title || "Sin título"}`}
+              title="Mover a la papelera"
+              onClick={() => setConfirmDelete(true)}
+              className="rounded-md p-1.5 text-ink-muted transition hover:bg-red-500/10 hover:text-red-500"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
           </div>
         )}
       </div>
@@ -155,9 +128,21 @@ export function HomeNoteCard({ note, meta, tags, onOpenNote, onSelectTag }: Home
         ))}
 
         <span className="ml-auto text-[11px] text-ink-muted">
-          {formatRelativeTime(note._creationTime)}
+          {formatRelativeTime(note.updatedAt)}
         </span>
       </footer>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="¿Mover nota a la papelera?"
+        description={`La nota "${note.title || "Sin título"}" se moverá a la papelera y se eliminará automáticamente después de ${TRASH_RETENTION_DAYS} días.`}
+        confirmLabel="Mover a la papelera"
+        onConfirm={() => {
+          setConfirmDelete(false);
+          void removeNote({ id: note._id });
+        }}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Card>
   );
 }

@@ -1,7 +1,9 @@
 import type { Doc, ElementView, Id } from "@fm-notes/backend";
-import { formatRelativeTime } from "@fm-notes/core";
+import { formatRelativeTime, TRASH_RETENTION_DAYS } from "@fm-notes/core";
 import { Card, Chip, cn } from "@fm-notes/ui";
 import { Archive, ArchiveRestore, Circle, CircleCheck, FileText, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import {
   isOptimisticId,
   useArchiveElement,
@@ -56,10 +58,25 @@ export function HomeTaskCard({
   const archiveElement = useArchiveElement();
   const unarchiveElement = useUnarchiveElement();
   const removeElement = useRemoveElement();
+  const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
 
   const elTags = tags.filter((t) => element.tagIds.includes(t._id));
   const optimistic = isOptimisticId(element._id);
   const isArchived = element.status === "archived";
+
+  const confirmTrashDialog = (
+    <ConfirmDialog
+      open={confirmTrashOpen}
+      title="¿Mover elemento a la papelera?"
+      description={`Este elemento se moverá a la papelera y se eliminará automáticamente después de ${TRASH_RETENTION_DAYS} días.`}
+      confirmLabel="Mover a la papelera"
+      onConfirm={() => {
+        setConfirmTrashOpen(false);
+        void removeElement({ id: element._id });
+      }}
+      onCancel={() => setConfirmTrashOpen(false)}
+    />
+  );
 
   const quickActions = !optimistic && (
     <div className="flex shrink-0 items-center gap-1">
@@ -76,8 +93,8 @@ export function HomeTaskCard({
           <button
             type="button"
             aria-label="Eliminar elemento"
-            title="Eliminar elemento"
-            onClick={() => void removeElement({ id: element._id })}
+            title="Mover a la papelera"
+            onClick={() => setConfirmTrashOpen(true)}
             className="rounded-md p-1.5 text-ink-muted transition hover:bg-red-500/10 hover:text-red-500"
           >
             <Trash2 className="size-3.5" />
@@ -163,6 +180,7 @@ export function HomeTaskCard({
           tags={elTags}
           updatedAt={element.updatedAt}
         />
+        {confirmTrashDialog}
       </Card>
     );
   }
@@ -211,6 +229,7 @@ export function HomeTaskCard({
         tags={elTags}
         updatedAt={element.updatedAt}
       />
+      {confirmTrashDialog}
     </Card>
   );
 }

@@ -9,19 +9,23 @@ export function withDerived(
   el: Omit<ElementFields, "pending" | "searchText" | "updatedAt">,
 ): ElementFields {
   const status = deriveStatus(el);
-  return {
+  const next: ElementFields = {
     ...el,
     status,
     pending: isPending({ ...el, status }),
     searchText: searchableText(el.payload),
     updatedAt: Date.now(),
   };
+  if (next.deletedAt === undefined) delete next.deletedAt;
+  return next;
 }
 
 export async function patchElement(
   ctx: MutationCtx,
   id: Id<"elements">,
-  patch: Partial<Pick<ElementFields, "payload" | "status" | "action" | "tagIds" | "order">>,
+  patch: Partial<
+    Pick<ElementFields, "payload" | "status" | "action" | "tagIds" | "order" | "deletedAt">
+  >,
 ) {
   const current = await ctx.db.get(id);
   if (!current) throw new Error("Elemento no encontrado");
@@ -80,4 +84,15 @@ export async function deleteElement(ctx: MutationCtx, el: Doc<"elements">) {
     if (await ctx.db.system.get("_storage", sid)) await ctx.storage.delete(sid);
   }
   await ctx.db.delete(el._id);
+}
+
+/** Borra definitivamente una nota junto con todos sus elementos, relaciones y archivos. */
+export async function deleteNotePermanently(ctx: MutationCtx, noteId: Id<"notes">) {
+  const elements = await ctx.db
+    .query("elements")
+    .withIndex("by_note_order", (q) => q.eq("noteId", noteId))
+    .collect();
+  for (const el of elements) await deleteElement(ctx, el);
+  const note = await ctx.db.get(noteId);
+  if (note) await ctx.db.delete(noteId);
 }

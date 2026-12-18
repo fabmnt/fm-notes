@@ -18,7 +18,18 @@ export default defineConfig(({ mode }) => {
     preload: { build: { externalizeDeps: bundleWorkspace } },
     renderer: {
       root: resolve(root, "src/renderer"),
-      plugins: [react(), tailwindcss()],
+      plugins: [
+        react(),
+        tailwindcss(),
+        {
+          name: "convex-media-origin",
+          transformIndexHtml(html) {
+            if (!convexUrl) return html;
+            const origin = new URL(convexUrl).origin;
+            return html.replace("media-src 'self' blob:;", `media-src 'self' blob: ${origin};`);
+          },
+        },
+      ],
       // 5173 es de apps/web; así pueden correr a la vez.
       server: { port: 5174 },
       define: {
